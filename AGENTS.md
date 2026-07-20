@@ -1,5 +1,9 @@
 # mini-SWE-agent overview
 
+## Project location
+
+- The actual project directory is `/home/heweiren/work/mini-swe-agent` in the `Ubuntu-22.04` WSL distribution (`\\wsl.localhost\Ubuntu-22.04\home\heweiren\work\mini-swe-agent` from Windows).
+
 - mini-SWE-agent implements an AI software engineering agent that solves github issues and similar programming challenges
 - The idea of this project is to write the simplest, smallest, most readable agent.
 

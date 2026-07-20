@@ -48,6 +48,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+web = [
+    "fastapi",
+    "fastapi-sso",
+    "orjson",
+    "PyJWT",
+    "uvicorn",
+    "websockets",
+]
+
 full = [
     "mini-swe-agent[dev]",
     "swe-rex>=1.4.0",
@@ -65,6 +74,9 @@ dev = [
     "pytest-cov",
     "pytest-asyncio",
     "pytest-xdist",
+    "fastapi",
+    "uvicorn",
+    "httpx",
     "pre-commit",
     "ruff",
     "mkdocs-include-markdown-plugin",
@@ -91,6 +103,7 @@ mini = "minisweagent.run.mini:app"
 mini-swe-agent = "minisweagent.run.mini:app"
 mini-extra = "minisweagent.run.utilities.mini_extra:main"
 mini-e= "minisweagent.run.utilities.mini_extra:main"
+mini-web = "minisweagent.run.web:cli"
 
 [tool.setuptools]
 include-package-data = true
