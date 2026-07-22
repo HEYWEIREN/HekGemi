@@ -1,3 +1,7 @@
+import type { EventType, ProtocolEvent } from "./protocol/v2";
+
+export type { DiffFile, GitDiffResponse as DiffResponse } from "./protocol/v2";
+
 export type RunStatus =
   | "running"
   | "waiting_approval"
@@ -5,7 +9,9 @@ export type RunStatus =
   | "completed"
   | "failed"
   | "cancelled"
-  | "interrupted";
+  | "interrupted"
+  | "limited"
+  | "idle";
 
 export type ApprovalRequest = {
   id: string;
@@ -18,6 +24,7 @@ export type RunSummary = {
   cwd: string;
   model_name: string;
   mode: "confirm" | "yolo";
+  agent_profile?: "default" | "codex";
   status: RunStatus;
   started_at: number;
   ended_at: number | null;
@@ -30,13 +37,14 @@ export type RunSummary = {
 };
 
 export type RawMessage = {
+  id?: string;
   role?: string;
   type?: string;
   content?: unknown;
-  output?: unknown[];
+  output?: unknown;
   reasoning_content?: string;
   extra?: {
-    actions?: { command: string; tool_call_id?: string }[];
+    actions?: { command?: string; tool_name?: string; arguments?: Record<string, unknown>; tool_call_id?: string }[];
     returncode?: number;
     raw_output?: string;
     [key: string]: unknown;
@@ -49,27 +57,28 @@ export type AgentMessage = {
   content: string;
 };
 
-export type RunEvent = {
-  seq: number;
-  type: "snapshot" | "status" | "message" | "approval_required" | "error" | "done";
-  timestamp: number;
+type LegacyRunEventType =
+  | "snapshot"
+  | "status"
+  | "done"
+  | "approval_required"
+  | "message"
+  | "item/approval_requested"
+  | "item/approval_resolved";
+
+export type RunEvent = Omit<ProtocolEvent, "id" | "thread_id" | "turn_id" | "type" | "data"> & {
+  id?: string;
+  thread_id?: string;
+  turn_id?: string | null;
+  type: EventType | LegacyRunEventType;
   data: unknown;
-};
-
-export type DiffFile = { status: string; path: string };
-
-export type DiffResponse = {
-  available: boolean;
-  patch: string;
-  files: DiffFile[];
-  dirty: boolean;
-  truncated: boolean;
 };
 
 export type WebConfig = {
   cwd: string;
   model_name: string;
   mode: "confirm" | "yolo";
+  agent_profile: "default" | "codex";
   cost_limit: number;
   config_specs: string[];
 };

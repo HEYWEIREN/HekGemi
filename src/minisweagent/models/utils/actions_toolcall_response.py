@@ -56,7 +56,12 @@ def finish_reason_from_responses_api(response) -> str | None:
 
 
 def parse_toolcall_actions_response(
-    output: list, *, format_error_template: str, template_kwargs: dict | None = None
+    output: list,
+    *,
+    format_error_template: str,
+    template_kwargs: dict | None = None,
+    allowed_tools: set[str] | None = None,
+    require_tool_call: bool = True,
 ) -> list[dict]:
     """Parse tool calls from a Responses API response output.
 
@@ -68,6 +73,8 @@ def parse_toolcall_actions_response(
     ``{"finish_reason": ...}``), matching ``parse_toolcall_actions``.
     """
     template_kwargs = template_kwargs or {}
+    legacy_bash_only = allowed_tools is None
+    allowed_tools = allowed_tools or {"bash"}
     tool_calls = []
     for item in output:
         item_type = item.get("type") if isinstance(item, dict) else getattr(item, "type", None)
@@ -75,7 +82,7 @@ def parse_toolcall_actions_response(
             tool_calls.append(
                 item.model_dump() if hasattr(item, "model_dump") else dict(item) if not isinstance(item, dict) else item
             )
-    if not tool_calls:
+    if not tool_calls and require_tool_call:
         error_text = Template(format_error_template, undefined=StrictUndefined).render(
             error="No tool calls found in the response. Every response MUST include at least one tool call.",
             actions=[],
@@ -91,16 +98,26 @@ def parse_toolcall_actions_response(
             args = json.loads(tool_call.get("arguments", "{}"))
         except Exception as e:
             error_msg = f"Error parsing tool call arguments: {e}."
-        if tool_call.get("name") != "bash":
-            error_msg += f"Unknown tool '{tool_call.get('name')}'."
-        if not isinstance(args, dict) or "command" not in args:
+        name = tool_call.get("name", "")
+        if name not in allowed_tools:
+            error_msg += f"Unknown tool '{name}'."
+        if not isinstance(args, dict):
+            error_msg += "Tool arguments must decode to an object."
+        elif name == "bash" and "command" not in args:
             error_msg += "Missing 'command' argument in bash tool call."
         if error_msg:
             error_text = Template(format_error_template, undefined=StrictUndefined).render(
                 error=error_msg.strip(), actions=[], has_tool_calls=True, **template_kwargs
             )
             raise FormatError(_format_error_message(error_text))
-        actions.append({"command": args["command"], "tool_call_id": tool_call.get("call_id") or tool_call.get("id")})
+        action = {"tool_call_id": tool_call.get("call_id") or tool_call.get("id")}
+        if legacy_bash_only:
+            action["command"] = args["command"]
+        else:
+            action |= {"tool_name": name, "arguments": args}
+            if name == "bash":
+                action["command"] = args["command"]
+        actions.append(action)
     return actions
 
 

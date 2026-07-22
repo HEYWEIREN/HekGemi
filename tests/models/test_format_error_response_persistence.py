@@ -150,6 +150,8 @@ def test_litellm_response_model_format_error_persists_response_plain_dict_fallba
     extra = excinfo.value.messages[0]["extra"]
     assert "response" in extra
     assert extra["response"] == response
+    assert extra["usage"] == {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}
+    assert extra["cost"] == 0.0
 
 
 # --------------------------------------------------------------------------- #

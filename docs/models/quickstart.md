@@ -148,11 +148,11 @@ Here's a few general examples:
 
 === "GPT-5 with Responses API"
 
-    For OpenAI models that support the Responses API, you can use the `litellm_response_toolcall` model class:
+    For endpoints that support the Responses API, you can use the `litellm_response` model class:
 
     ```yaml
     model:
-      model_class: "litellm_response_toolcall"
+      model_class: "litellm_response"
       model_name: "openai/gpt-5-mini"
       model_kwargs:
         drop_params: true
@@ -294,7 +294,7 @@ For example:
 
 * **`litellm`** ([`LitellmModel`](../reference/models/litellm.md)) - **Default and recommended**. Supports most models through [litellm](https://github.com/BerriAI/litellm). Works with OpenAI, Anthropic, Google, and many other providers. Anthropic models automatically get cache control settings when the model name contains "anthropic", "claude", "sonnet", or "opus".
 
-* **`litellm_response`** ([`LitellmResponseModel`](../reference/models/litellm_response_toolcall.md)) - Specialized version of `LitellmModel` that uses OpenAI's Responses API with native tool calling. Useful for models like GPT-5 and required for models like GPT-5-codex. Maintains conversation state across turns.
+* **`litellm_response`** ([`LitellmResponseModel`](../reference/models/litellm_response_toolcall.md)) - Specialized version of `LitellmModel` that uses Responses semantics with native tool calling. It replays complete local output items with `store: false` by default. Stateful continuation through `previous_response_id` is opt-in and requires an endpoint capability declaration.
 
 * **`openrouter`** ([`OpenRouterModel`](../reference/models/openrouter.md)) - Direct integration with [OpenRouter](https://openrouter.ai/) API for accessing various models through a single endpoint.
 
@@ -308,4 +308,3 @@ On top, there's a few more exotic model classes that you can use:
 As with the last two, you can also specify any import path to your own custom model class (even if it is not yet part of the mini-SWE-agent package).
 
 --8<-- "docs/_footer.md"
-

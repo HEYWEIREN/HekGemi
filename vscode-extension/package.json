@@ -1,0 +1,27 @@
+{
+  "name": "hekgemi",
+  "displayName": "HekGemi",
+  "version": "0.1.0",
+  "publisher": "hekgemi",
+  "engines": { "vscode": "^1.95.0" },
+  "main": "./dist/extension.js",
+  "activationEvents": ["onCommand:hekgemi.ask"],
+  "contributes": {
+    "configuration": {
+      "title": "HekGemi",
+      "properties": {
+        "hekgemi.rpcUrl": { "type": "string", "default": "http://127.0.0.1:8000/api/rpc" }
+      }
+    },
+    "commands": [
+      { "command": "hekgemi.ask", "title": "HekGemi: Ask" },
+      { "command": "hekgemi.newThread", "title": "HekGemi: New Task" },
+      { "command": "hekgemi.review", "title": "HekGemi: Review Changes" },
+      { "command": "hekgemi.permissions", "title": "HekGemi: Change Permissions" },
+      { "command": "hekgemi.interrupt", "title": "HekGemi: Stop Turn" }
+    ]
+  },
+  "scripts": { "build": "tsc -p ." },
+  "devDependencies": { "@types/vscode": "^1.95.0", "typescript": "^5.7.0" }
+}
+

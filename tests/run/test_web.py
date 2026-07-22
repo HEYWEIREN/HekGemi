@@ -6,10 +6,12 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from minisweagent.codex_input import user_input_text
 from minisweagent.run.web import (
     CreateRunRequest,
     DecisionRequest,
     RunManager,
+    ThreadRunManager,
     create_api,
     workspace_diff,
 )
@@ -33,6 +35,40 @@ def _model_config(path: Path, outputs: list[dict]) -> Path:
 
 def _output(content: str, command: str) -> dict:
     return {"role": "assistant", "content": content, "extra": {"actions": [{"command": command}], "cost": 1}}
+
+
+def _response_model_config(path: Path, submissions: list[str] | None = None) -> Path:
+    submissions = submissions or ["done"]
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "model": {
+                    "model_class": (
+                        "minisweagent.models.test_models.DeterministicResponseAPIToolcallModel"
+                    ),
+                    "model_name": "deterministic",
+                    "cost_per_call": 0,
+                    "outputs": [
+                        {
+                            "object": "response",
+                            "output": [
+                                {
+                                    "id": f"m{index}",
+                                    "type": "message",
+                                    "role": "assistant",
+                                    "content": [{"type": "output_text", "text": submission}],
+                                }
+                            ],
+                            "extra": {"actions": [], "cost": 0},
+                        }
+                        for index, submission in enumerate(submissions)
+                    ],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
 
 
 def _request(tmp_path: Path, config_path: Path, mode: str = "confirm") -> CreateRunRequest:
@@ -190,3 +226,75 @@ def test_create_api_serves_a_built_frontend(tmp_path):
 
     assert response.status_code == 200
     assert "mini workbench" in response.text
+
+
+def test_thread_run_manager_uses_canonical_events_and_survives_restart(tmp_path):
+    config = _response_model_config(tmp_path / "response.yaml")
+    state = tmp_path / "state"
+    manager = ThreadRunManager(state)
+    request = CreateRunRequest(
+        task="canonical web turn",
+        cwd=str(tmp_path),
+        mode="yolo",
+        agent_profile="codex",
+        config_specs=[str(config)],
+    )
+
+    run = manager.start(request)
+    completed = _wait_for(manager, run["id"], lambda summary: summary["status"] == "completed")
+    first_client = manager.events_after(run["id"], 0)
+    second_client = manager.events_after(run["id"], 0)
+
+    assert completed["steps"] == 1
+    assert first_client == second_client
+    assert first_client == [event.to_dict() for event in manager.store.events(run["id"])]
+    assert {event["type"] for event in first_client} >= {
+        "thread/started",
+        "turn/started",
+        "item/created",
+        "agent/checkpoint",
+        "turn/completed",
+    }
+    assert any(
+        event["type"] == "item/created" and event["data"].get("item", {}).get("type") == "assistant_message"
+        for event in first_client
+    )
+    manager.store.close()
+
+    restarted = ThreadRunManager(state)
+    assert restarted.list_runs()[0]["status"] == "completed"
+    assert restarted.get_run(run["id"])["turns"][0]["final_output"] == "done"
+
+
+def test_thread_run_manager_continues_same_thread_through_web_api(tmp_path):
+    config = _response_model_config(tmp_path / "response.yaml", ["first", "second"])
+    manager = ThreadRunManager(tmp_path / "state")
+    client = TestClient(create_api(manager))
+    response = client.post(
+        "/api/runs",
+        json={
+            "task": "first question",
+            "cwd": str(tmp_path),
+            "mode": "yolo",
+            "agent_profile": "codex",
+            "config_specs": [str(config)],
+        },
+    )
+    run_id = response.json()["id"]
+    _wait_for(manager, run_id, lambda summary: summary["status"] == "completed")
+
+    continued = client.post(f"/api/runs/{run_id}/turns", json={"task": "second question"})
+    assert continued.status_code == 201
+    _wait_for(
+        manager,
+        run_id,
+        lambda summary: summary["status"] == "completed" and len(manager.store.turns(run_id)) == 2,
+    )
+
+    assert [turn.final_output for turn in manager.store.turns(run_id)] == ["first", "second"]
+    user_items = [
+        event.data["item"]["content"]
+        for event in manager.store.events(run_id)
+        if event.type == "item/created" and event.data.get("item", {}).get("type") == "user_message"
+    ]
+    assert [user_input_text(item) for item in user_items] == ["first question", "second question"]

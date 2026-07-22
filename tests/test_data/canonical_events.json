@@ -1,0 +1,20 @@
+[
+  {"id":"e1","thread_id":"t1","turn_id":null,"seq":1,"type":"thread/started","timestamp":1,"data":{"thread":{"id":"t1","status":"idle","permission_profile":"workspace-write","model":"gpt-test"}}},
+  {"id":"e2","thread_id":"t1","turn_id":"turn1","seq":2,"type":"turn/started","timestamp":2,"data":{"turn":{"id":"turn1","status":"running","usage":{}}}},
+  {"id":"e3","thread_id":"t1","turn_id":"turn1","seq":3,"type":"item/created","timestamp":3,"data":{"item":{"id":"user1","type":"user_message","status":"completed","content":"hello"}}},
+  {"id":"e4","thread_id":"t1","turn_id":"turn1","seq":4,"type":"item/started","timestamp":4,"data":{"item":{"id":"assistant1","type":"assistant_message","status":"in_progress","content":""}}},
+  {"id":"e5","thread_id":"t1","turn_id":"turn1","seq":5,"type":"item/delta","timestamp":5,"data":{"itemId":"assistant1","type":"assistant_message","field":"content","delta":"hello"}},
+  {"id":"e6","thread_id":"t1","turn_id":"turn1","seq":6,"type":"item/delta","timestamp":6,"data":{"itemId":"assistant1","type":"assistant_message","field":"content","delta":" "}},
+  {"id":"e7","thread_id":"t1","turn_id":"turn1","seq":7,"type":"item/delta","timestamp":7,"data":{"itemId":"assistant1","type":"assistant_message","field":"content","delta":"world"}},
+  {"id":"e8","thread_id":"t1","turn_id":"turn1","seq":8,"type":"item/completed","timestamp":8,"data":{"item":{"id":"assistant1","type":"assistant_message","status":"completed","content":"hello world"}}},
+  {"id":"e9","thread_id":"t1","turn_id":"turn1","seq":9,"type":"item/started","timestamp":9,"data":{"item":{"id":"reasoning1","type":"reasoning","status":"in_progress","summary":""}}},
+  {"id":"e10","thread_id":"t1","turn_id":"turn1","seq":10,"type":"item/delta","timestamp":10,"data":{"itemId":"reasoning1","type":"reasoning","field":"summary","delta":"checked"}},
+  {"id":"e11","thread_id":"t1","turn_id":"turn1","seq":11,"type":"item/completed","timestamp":11,"data":{"item":{"id":"reasoning1","type":"reasoning","status":"completed","summary":"checked"}}},
+  {"id":"e12","thread_id":"t1","turn_id":"turn1","seq":12,"type":"item/tool_started","timestamp":12,"data":{"itemId":"tool1","callId":"call1","name":"shell","status":"running"}},
+  {"id":"e13","thread_id":"t1","turn_id":"turn1","seq":13,"type":"approval/required","timestamp":13,"data":{"id":"approval1","callId":"call1","tool":"shell","commands":["pytest"]}},
+  {"id":"e14","thread_id":"t1","turn_id":"turn1","seq":14,"type":"approval/resolved","timestamp":14,"data":{"id":"approval1","decision":"approve","scope":"once"}},
+  {"id":"e15","thread_id":"t1","turn_id":"turn1","seq":15,"type":"item/tool_completed","timestamp":15,"data":{"itemId":"tool1","callId":"call1","name":"shell","status":"completed","output":"passed","isError":false}},
+  {"id":"e16","thread_id":"t1","turn_id":"turn1","seq":16,"type":"item/created","timestamp":16,"data":{"item":{"id":"error1","type":"error","status":"completed","content":"recoverable warning"}}},
+  {"id":"e17","thread_id":"t1","turn_id":"turn1","seq":17,"type":"item/model_response","timestamp":17,"data":{"response":{"id":"opaque"}}},
+  {"id":"e18","thread_id":"t1","turn_id":"turn1","seq":18,"type":"turn/completed","timestamp":18,"data":{"turnId":"turn1","status":"completed","usage":{"input_tokens":4,"output_tokens":2}}}
+]

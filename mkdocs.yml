@@ -81,6 +81,7 @@ nav:
       - "Understanding the agent": advanced/control_flow.md
       - "Subclassing and more": advanced/cookbook.md
       - "Environments": advanced/environments.md
+      - "Responses-first CodexAgent": advanced/codex-agent.md
       - "v2 migration guide": advanced/v2_migration.md
     - "FAQ": faq.md
     - "Contributing": contributing.md
@@ -89,6 +90,7 @@ nav:
     - Agents:
       - "DefaultAgent": "reference/agents/default.md"
       - "InteractiveAgent": "reference/agents/interactive.md"
+      - "CodexAgent": "reference/agents/codex.md"
     - Models:
       - "Overview": "reference/models/overview.md"
       - "LitellmModel": "reference/models/litellm.md"

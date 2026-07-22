@@ -8,7 +8,10 @@ from minisweagent import Agent, Environment, Model
 _AGENT_MAPPING = {
     "default": "minisweagent.agents.default.DefaultAgent",
     "interactive": "minisweagent.agents.interactive.InteractiveAgent",
+    "codex": "minisweagent.agents.codex.CodexAgent",
+    "review": "minisweagent.agents.review.ReviewAgent",
     "web": "minisweagent.agents.web.WebAgent",
+    "web_codex": "minisweagent.agents.web.WebCodexAgent",
 }
 
 
@@ -23,7 +26,7 @@ def get_agent_class(spec: str) -> type[Agent]:
         raise ValueError(msg)
 
 
-def get_agent(model: Model, env: Environment, config: dict, *, default_type: str = "") -> Agent:
+def get_agent(model: Model, env: Environment, config: dict, *, default_type: str = "", **kwargs) -> Agent:
     config = copy.deepcopy(config)
     agent_class = get_agent_class(config.pop("agent_class", default_type))
-    return agent_class(model, env, **config)
+    return agent_class(model, env, **config, **kwargs)

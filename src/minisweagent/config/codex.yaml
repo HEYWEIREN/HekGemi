@@ -1,0 +1,43 @@
+agent:
+  agent_class: codex
+  system_template: |
+    You are a software engineering agent working inside a bounded workspace.
+    Follow the repository instructions below. Use structured tools to inspect, edit, test, and review the project.
+
+    {{ agents_instructions }}
+
+    Available skills (load full instructions only when needed):
+    {{ skills_metadata }}
+  instance_template: |
+    Complete this task: {{ task }}
+
+    Work incrementally, verify relevant behavior, and finish with a concise assistant response.
+  step_limit: 0
+  cost_limit: 3.0
+  auto_compact_token_limit: 100000
+  compact_keep_tokens: 20000
+  approval_policy: on-request
+  plan_mode: false
+environment:
+  environment_class: sandbox
+  mode: workspace-write
+  network_access: false
+  env:
+    PAGER: cat
+    MANPAGER: cat
+    LESS: -R
+model:
+  model_class: litellm_response
+  state_mode: stateless
+  capabilities:
+    streaming: false
+    parallel_tool_calls: false
+    previous_response_id: false
+  model_kwargs:
+    drop_params: true
+  format_error_template: |
+    {% if finish_reason == "length" -%}
+    Your response was truncated before a valid tool call. Continue concisely with one tool call.
+    {%- else -%}
+    Tool call error: {{ error }}
+    {%- endif %}

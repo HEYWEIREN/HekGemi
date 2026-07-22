@@ -1,6 +1,9 @@
+# ruff: noqa: I001
+
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+pytest.importorskip("boto3")
 
 from minisweagent.environments.extra.swerex_modal import (
     SwerexModalEnvironment,

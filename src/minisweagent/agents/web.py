@@ -7,7 +7,11 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
+from minisweagent.agents.codex import CodexAgent, CodexAgentConfig
 from minisweagent.agents.default import AgentConfig, DefaultAgent
+from minisweagent.codex_policy import ApprovalGrant, ApprovalScope
+from minisweagent.codex_tools import Tool
+from minisweagent.codex_types import ToolCall
 from minisweagent.exceptions import FormatError, InterruptAgentFlow, UserInterruption
 from minisweagent.models.utils.content_string import get_content_string
 
@@ -28,6 +32,7 @@ class ApprovalRequest:
 class ApprovalDecision:
     decision: Literal["approve", "reject", "cancel"]
     comment: str = ""
+    scope: ApprovalScope = "once"
 
 
 class ApprovalGate:
@@ -58,10 +63,12 @@ class ApprovalGate:
     def wait(self, request_id: str) -> ApprovalDecision:
         with self._condition:
             self._condition.wait_for(
-                lambda: self._cancelled
-                or self._decision is not None
-                or self._pending is None
-                or self._pending.id != request_id
+                lambda: (
+                    self._cancelled
+                    or self._decision is not None
+                    or self._pending is None
+                    or self._pending.id != request_id
+                )
             )
             if self._cancelled:
                 return ApprovalDecision("cancel")
@@ -70,11 +77,17 @@ class ApprovalGate:
             self._decision = None
             return decision
 
-    def decide(self, request_id: str, decision: Literal["approve", "reject"], comment: str = "") -> bool:
+    def decide(
+        self,
+        request_id: str,
+        decision: Literal["approve", "reject"],
+        comment: str = "",
+        scope: ApprovalScope = "once",
+    ) -> bool:
         with self._condition:
             if self._pending is None or self._pending.id != request_id or self._decision is not None:
                 return False
-            self._decision = ApprovalDecision(decision, comment)
+            self._decision = ApprovalDecision(decision, comment, scope)
             self._condition.notify_all()
             return True
 
@@ -195,3 +208,54 @@ class WebAgent(DefaultAgent):
 
     def save(self, path: Path | None, *extra_dicts) -> dict:
         return super().save(path, *extra_dicts)
+
+
+class WebCodexAgentConfig(CodexAgentConfig):
+    mode: Literal["confirm", "yolo"] = "confirm"
+
+
+class WebCodexAgent(CodexAgent):
+    def __init__(
+        self,
+        *args,
+        event_sink: EventSink,
+        approval_gate: ApprovalGate,
+        run_metadata: dict,
+        config_class=WebCodexAgentConfig,
+        **kwargs,
+    ):
+        mode = kwargs.get("mode", "confirm")
+        kwargs["approval_policy"] = "on-request" if mode == "confirm" else "never"
+        super().__init__(*args, approval_handler=self._approve, config_class=config_class, **kwargs)
+        self.event_sink = event_sink
+        self.approval_gate = approval_gate
+        self.run_metadata = run_metadata
+
+    def _approve(self, call: ToolCall, tool: Tool) -> ApprovalGrant:
+        request = self.approval_gate.open([f"{call.name} ({', '.join(sorted(call.arguments))})"])
+        self.event_sink(
+            "approval_required",
+            {
+                "id": request.id,
+                "commands": request.commands,
+                "tool": call.name,
+                "argumentKeys": sorted(call.arguments),
+            },
+        )
+        decision = self.approval_gate.wait(request.id)
+        return ApprovalGrant(decision.decision == "approve", decision.scope)
+
+    def _check_cancelled(self) -> None:
+        if self.approval_gate.cancelled:
+            self.cancel()
+        super()._check_cancelled()
+
+    def add_messages(self, *messages: dict) -> list[dict]:
+        added = super().add_messages(*messages)
+        if hasattr(self, "event_sink"):
+            for message in added:
+                self.event_sink("message", {"message": message, "content": get_content_string(message)})
+        return added
+
+    def serialize(self, *extra_dicts) -> dict:
+        return super().serialize({"info": {"web_run": self.run_metadata}}, *extra_dicts)

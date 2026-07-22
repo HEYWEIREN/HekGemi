@@ -1,8 +1,11 @@
+# ruff: noqa: I001
+
 import os
 import shlex
 from unittest.mock import MagicMock, patch
 
 import pytest
+pytest.importorskip("contree_sdk")
 from contree_sdk.config import ContreeConfig
 
 from minisweagent.environments.extra.contree import (

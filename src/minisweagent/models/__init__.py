@@ -6,6 +6,7 @@ import copy
 import importlib
 import os
 import threading
+import time
 
 from minisweagent import Model
 
@@ -17,9 +18,13 @@ class GlobalModelStats:
         self._cost = 0.0
         self._n_calls = 0
         self._lock = threading.Lock()
-        self.cost_limit = float(os.getenv("MSWEA_GLOBAL_COST_LIMIT", "0"))
-        self.call_limit = int(os.getenv("MSWEA_GLOBAL_CALL_LIMIT", "0"))
-        if (self.cost_limit > 0 or self.call_limit > 0) and not os.getenv("MSWEA_SILENT_STARTUP"):
+        self.cost_limit = float(os.getenv("HEKGEMI_GLOBAL_COST_LIMIT", os.getenv("MSWEA_GLOBAL_COST_LIMIT", "0")))
+        self.call_limit = int(os.getenv("HEKGEMI_GLOBAL_CALL_LIMIT", os.getenv("MSWEA_GLOBAL_CALL_LIMIT", "0")))
+        self.wall_time_limit = int(os.getenv("HEKGEMI_GLOBAL_WALL_TIME_LIMIT_SECONDS", "0"))
+        self.started_at = time.time()
+        if (self.cost_limit > 0 or self.call_limit > 0 or self.wall_time_limit > 0) and not os.getenv(
+            "MSWEA_SILENT_STARTUP"
+        ):
             print(f"Global cost/call limit: ${self.cost_limit:.4f} / {self.call_limit}")
 
     def add(self, cost: float) -> None:
@@ -27,7 +32,11 @@ class GlobalModelStats:
         with self._lock:
             self._cost += cost
             self._n_calls += 1
-        if 0 < self.cost_limit < self._cost or 0 < self.call_limit < self._n_calls + 1:
+        if (
+            0 < self.cost_limit < self._cost
+            or 0 < self.call_limit < self._n_calls
+            or 0 < self.wall_time_limit < time.time() - self.started_at
+        ):
             raise RuntimeError(f"Global cost/call limit exceeded: ${self._cost:.4f} / {self._n_calls}")
 
     @property
@@ -79,6 +88,7 @@ _MODEL_CLASS_MAPPING = {
     "litellm": "minisweagent.models.litellm_model.LitellmModel",
     "litellm_textbased": "minisweagent.models.litellm_textbased_model.LitellmTextbasedModel",
     "litellm_response": "minisweagent.models.litellm_response_model.LitellmResponseModel",
+    "openai_response": "minisweagent.models.openai_response_model.OpenAIResponseModel",
     "openrouter": "minisweagent.models.openrouter_model.OpenRouterModel",
     "openrouter_textbased": "minisweagent.models.openrouter_textbased_model.OpenRouterTextbasedModel",
     "openrouter_response": "minisweagent.models.openrouter_response_model.OpenRouterResponseModel",

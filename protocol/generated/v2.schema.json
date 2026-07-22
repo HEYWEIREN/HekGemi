@@ -1,0 +1,7112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hekgemi.local/protocol/v2.schema.json",
+  "title": "HekGemi App Server Protocol 2.0",
+  "version": "2.0",
+  "$defs": {
+    "PermissionProfile": {
+      "type": "string",
+      "enum": [
+        "read-only",
+        "workspace-write",
+        "danger-full-access"
+      ]
+    },
+    "ThreadStatus": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "running",
+        "closed"
+      ]
+    },
+    "ProtocolTurnStatus": {
+      "type": "string",
+      "enum": [
+        "running",
+        "completed",
+        "interrupted",
+        "failed",
+        "limited"
+      ]
+    },
+    "ApprovalDecision": {
+      "type": "string",
+      "enum": [
+        "approve",
+        "reject"
+      ]
+    },
+    "ApprovalScope": {
+      "type": "string",
+      "enum": [
+        "once",
+        "turn",
+        "thread"
+      ]
+    },
+    "CommandExecutionApprovalDecision": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "acceptForSession",
+        "decline",
+        "cancel"
+      ]
+    },
+    "FileChangeApprovalDecision": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "acceptForSession",
+        "decline",
+        "cancel"
+      ]
+    },
+    "TurnApprovalPolicy": {
+      "type": "string",
+      "enum": [
+        "untrusted",
+        "on-request",
+        "never"
+      ]
+    },
+    "ReasoningSummary": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "concise",
+        "detailed",
+        "none"
+      ]
+    },
+    "Personality": {
+      "type": "string",
+      "enum": [
+        "none",
+        "friendly",
+        "pragmatic"
+      ]
+    },
+    "NetworkAccess": {
+      "type": "string",
+      "enum": [
+        "restricted",
+        "enabled"
+      ]
+    },
+    "ApprovalsReviewer": {
+      "type": "string",
+      "enum": [
+        "user",
+        "auto_review",
+        "guardian_subagent"
+      ]
+    },
+    "AdditionalContextKind": {
+      "type": "string",
+      "enum": [
+        "untrusted",
+        "application"
+      ]
+    },
+    "AdditionalContext": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/AdditionalContextEntry"
+      }
+    },
+    "CollaborationModeKind": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "default"
+      ]
+    },
+    "ImageDetail": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "low",
+        "high",
+        "original"
+      ]
+    },
+    "CodexTurnStatus": {
+      "type": "string",
+      "enum": [
+        "inProgress",
+        "completed",
+        "interrupted",
+        "failed"
+      ]
+    },
+    "CodexTurnItemsView": {
+      "type": "string",
+      "enum": [
+        "notLoaded",
+        "summary",
+        "full"
+      ]
+    },
+    "CommandExecutionSource": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "userShell",
+        "unifiedExecStartup",
+        "unifiedExecInteraction"
+      ]
+    },
+    "CommandExecutionStatus": {
+      "type": "string",
+      "enum": [
+        "inProgress",
+        "completed",
+        "failed",
+        "declined"
+      ]
+    },
+    "PatchApplyStatus": {
+      "type": "string",
+      "enum": [
+        "inProgress",
+        "completed",
+        "failed",
+        "declined"
+      ]
+    },
+    "ReviewDelivery": {
+      "type": "string",
+      "enum": [
+        "inline",
+        "detached"
+      ]
+    },
+    "CodexThreadGoalStatus": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused",
+        "blocked",
+        "usageLimited",
+        "budgetLimited",
+        "complete"
+      ]
+    },
+    "JsonObject": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "AdditionalContextEntry": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AdditionalContextKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "kind"
+      ]
+    },
+    "CollaborationSettings": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "developer_instructions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "reasoning_effort",
+        "developer_instructions"
+      ]
+    },
+    "CollaborationMode": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/CollaborationModeKind"
+        },
+        "settings": {
+          "$ref": "#/$defs/CollaborationSettings"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "settings"
+      ]
+    },
+    "SandboxPolicy": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "dangerFullAccess"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "networkAccess": {
+              "type": "boolean"
+            },
+            "type": {
+              "const": "readOnly"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "networkAccess": {
+              "$ref": "#/$defs/NetworkAccess"
+            },
+            "type": {
+              "const": "externalSandbox"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "writableRoots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "networkAccess": {
+              "type": "boolean"
+            },
+            "excludeTmpdirEnvVar": {
+              "type": "boolean"
+            },
+            "excludeSlashTmp": {
+              "type": "boolean"
+            },
+            "type": {
+              "const": "workspaceWrite"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "Thread": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ThreadStatus"
+        },
+        "name": {
+          "type": "string"
+        },
+        "goal": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "permission_profile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "git_info": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "approval_policy": {
+          "type": "string"
+        },
+        "network_access": {
+          "type": "boolean"
+        },
+        "reasoning_effort": {
+          "type": "string"
+        },
+        "reasoning_summary": {
+          "type": "string"
+        },
+        "service_tier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "personality": {
+          "type": "string"
+        },
+        "collaboration_mode": {
+          "type": "string"
+        },
+        "developer_instructions": {
+          "type": "string"
+        },
+        "additional_context": {
+          "$ref": "#/$defs/AdditionalContext"
+        },
+        "parent_thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "forked_from_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "number"
+        },
+        "updated_at": {
+          "type": "number"
+        },
+        "last_seq": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "cwd",
+        "status",
+        "name",
+        "goal",
+        "model",
+        "permission_profile",
+        "git_info",
+        "approval_policy",
+        "network_access",
+        "reasoning_effort",
+        "reasoning_summary",
+        "service_tier",
+        "personality",
+        "collaboration_mode",
+        "developer_instructions",
+        "additional_context",
+        "parent_thread_id",
+        "forked_from_id",
+        "archived",
+        "created_at",
+        "updated_at",
+        "last_seq"
+      ]
+    },
+    "Turn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "status": {
+          "$ref": "#/$defs/ProtocolTurnStatus"
+        },
+        "started_at": {
+          "type": "number"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "usage": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "error": {
+          "type": "string"
+        },
+        "final_output": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "thread_id",
+        "kind",
+        "context",
+        "status",
+        "started_at",
+        "ended_at",
+        "usage",
+        "error",
+        "final_output"
+      ]
+    },
+    "ByteRange": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer"
+        },
+        "end": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "TextElement": {
+      "type": "object",
+      "properties": {
+        "byteRange": {
+          "$ref": "#/$defs/ByteRange"
+        },
+        "placeholder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "byteRange",
+        "placeholder"
+      ]
+    },
+    "UserInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "text_elements": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TextElement"
+              }
+            },
+            "type": {
+              "const": "text"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "detail": {
+              "$ref": "#/$defs/ImageDetail"
+            },
+            "type": {
+              "const": "image"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "url",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "detail": {
+              "$ref": "#/$defs/ImageDetail"
+            },
+            "type": {
+              "const": "localImage"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "type": {
+              "const": "audio"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "url",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "const": "localAudio"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "const": "skill"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "path",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "const": "mention"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "path",
+            "type"
+          ]
+        }
+      ]
+    },
+    "Item": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "status": {
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UserInput"
+              }
+            }
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "isError": {
+          "type": "boolean"
+        },
+        "metadata": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "status",
+        "content",
+        "summary",
+        "output",
+        "callId",
+        "name",
+        "isError",
+        "metadata"
+      ]
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": "string"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "type": {
+          "$ref": "#/$defs/EventType"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "data": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "thread_id",
+        "turn_id",
+        "seq",
+        "type",
+        "timestamp",
+        "data"
+      ]
+    },
+    "TerminalSession": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "returncode": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "cwd",
+        "pid",
+        "running",
+        "returncode",
+        "output",
+        "offset"
+      ]
+    },
+    "DiffFile": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "path"
+      ]
+    },
+    "ClientInfo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "title",
+        "version"
+      ]
+    },
+    "InitializeCapabilities": {
+      "type": "object",
+      "properties": {
+        "experimentalApi": {
+          "type": "boolean"
+        },
+        "requestAttestation": {
+          "type": "boolean"
+        },
+        "mcpServerOpenaiFormElicitation": {
+          "type": "boolean"
+        },
+        "optOutNotificationMethods": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "experimentalApi",
+        "requestAttestation"
+      ]
+    },
+    "CodexThreadStatus": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "notLoaded"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "idle"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "systemError"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "activeFlags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "const": "active"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "activeFlags",
+            "type"
+          ]
+        }
+      ]
+    },
+    "ReviewTarget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "uncommittedChanges"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "type": "string"
+            },
+            "type": {
+              "const": "baseBranch"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "branch",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sha": {
+              "type": "string"
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "commit"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "sha",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "instructions": {
+              "type": "string"
+            },
+            "type": {
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "instructions",
+            "type"
+          ]
+        }
+      ]
+    },
+    "PatchChangeKind": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "add"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "delete"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "move_path": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "update"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "move_path",
+            "type"
+          ]
+        }
+      ]
+    },
+    "CodexTurnError": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "codexErrorInfo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "additionalDetails": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "message",
+        "codexErrorInfo",
+        "additionalDetails"
+      ]
+    },
+    "CodexGitInfo": {
+      "type": "object",
+      "properties": {
+        "sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sha",
+        "branch",
+        "originUrl"
+      ]
+    },
+    "FileUpdateChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/PatchChangeKind"
+        },
+        "diff": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "kind",
+        "diff"
+      ]
+    },
+    "ThreadItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "clientId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UserInput"
+              }
+            },
+            "type": {
+              "const": "userMessage"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "clientId",
+            "content",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "phase": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "memoryCitation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/JsonObject"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "agentMessage"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "text",
+            "phase",
+            "memoryCitation",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "const": "reasoning"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "summary",
+            "content",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            },
+            "start": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "end": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "type": {
+              "const": "reviewFinding"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "body",
+            "file",
+            "start",
+            "end",
+            "priority",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "processId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/CommandExecutionSource"
+            },
+            "status": {
+              "$ref": "#/$defs/CommandExecutionStatus"
+            },
+            "commandActions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/JsonObject"
+              }
+            },
+            "aggregatedOutput": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "exitCode": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "durationMs": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "commandExecution"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "command",
+            "cwd",
+            "processId",
+            "source",
+            "status",
+            "commandActions",
+            "aggregatedOutput",
+            "exitCode",
+            "durationMs",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FileUpdateChange"
+              }
+            },
+            "status": {
+              "$ref": "#/$defs/PatchApplyStatus"
+            },
+            "type": {
+              "const": "fileChange"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "changes",
+            "status",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "contextCompaction"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        }
+      ]
+    },
+    "CodexTurn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThreadItem"
+          }
+        },
+        "itemsView": {
+          "$ref": "#/$defs/CodexTurnItemsView"
+        },
+        "status": {
+          "$ref": "#/$defs/CodexTurnStatus"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CodexTurnError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completedAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "items",
+        "itemsView",
+        "status",
+        "error",
+        "startedAt",
+        "completedAt",
+        "durationMs"
+      ]
+    },
+    "CodexThread": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "forkedFromId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parentThreadId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preview": {
+          "type": "string"
+        },
+        "ephemeral": {
+          "type": "boolean"
+        },
+        "modelProvider": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "recencyAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/CodexThreadStatus"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "cliVersion": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "threadSource": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agentNickname": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agentRole": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gitInfo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CodexGitInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodexTurn"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sessionId",
+        "forkedFromId",
+        "parentThreadId",
+        "preview",
+        "ephemeral",
+        "modelProvider",
+        "createdAt",
+        "updatedAt",
+        "recencyAt",
+        "status",
+        "path",
+        "cwd",
+        "cliVersion",
+        "source",
+        "threadSource",
+        "agentNickname",
+        "agentRole",
+        "gitInfo",
+        "name",
+        "turns"
+      ]
+    },
+    "CodexThreadGoal": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/CodexThreadGoalStatus"
+        },
+        "tokenBudget": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tokensUsed": {
+          "type": "integer"
+        },
+        "timeUsedSeconds": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "objective",
+        "status",
+        "tokenBudget",
+        "tokensUsed",
+        "timeUsedSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InitializeParams": {
+      "type": "object",
+      "properties": {
+        "clientInfo": {
+          "$ref": "#/$defs/ClientInfo"
+        },
+        "capabilities": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InitializeCapabilities"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "clientInfo",
+        "capabilities"
+      ]
+    },
+    "InitializeResponse": {
+      "type": "object",
+      "properties": {
+        "userAgent": {
+          "type": "string"
+        },
+        "codexHome": {
+          "type": "string"
+        },
+        "platformFamily": {
+          "type": "string"
+        },
+        "platformOs": {
+          "type": "string"
+        },
+        "protocolVersion": {
+          "type": "string"
+        },
+        "serverInfo": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "userAgent",
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "protocolVersion",
+        "serverInfo",
+        "capabilities"
+      ]
+    },
+    "InitializeRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "initialize"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/InitializeParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadStartParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThreadStartResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadStartRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/start"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadStartParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadResumeParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadResumeResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        },
+        "model": {
+          "type": "string"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "usage": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodexTurn"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThreadItem"
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        },
+        "cursor": {
+          "type": "integer"
+        },
+        "pendingApprovals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread",
+        "model",
+        "permissionProfile",
+        "usage",
+        "turns",
+        "items",
+        "events",
+        "cursor",
+        "pendingApprovals"
+      ]
+    },
+    "ThreadResumeRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/resume"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadResumeParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadReadParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "includeTurns": {
+          "type": "boolean"
+        },
+        "includeItems": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadReadResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        },
+        "model": {
+          "type": "string"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "usage": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodexTurn"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThreadItem"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread",
+        "model",
+        "permissionProfile",
+        "usage"
+      ]
+    },
+    "ThreadReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadListParams": {
+      "type": "object",
+      "properties": {
+        "archived": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "searchTerm": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThreadListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodexThread"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ThreadListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadStatusParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadStatusResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "usage": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "maturity": {
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "calls": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "activity": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "sandbox": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "git": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread",
+        "permissionProfile",
+        "usage",
+        "mode",
+        "maturity",
+        "model",
+        "calls",
+        "activity",
+        "sandbox",
+        "git"
+      ]
+    },
+    "ThreadStatusRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/status"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadStatusParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadForkParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "lastTurnId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beforeTurnId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadForkResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadForkRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/fork"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadForkParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadNameSetParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "name"
+      ]
+    },
+    "ThreadNameSetResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadNameSetRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/name/set"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadNameSetParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadGoalSetParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "goal": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "goal"
+      ]
+    },
+    "ThreadGoalSetResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadGoalSetRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/goal/set"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadGoalSetParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadGoalGetParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadGoalGetResponse": {
+      "type": "object",
+      "properties": {
+        "goal": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "goal"
+      ]
+    },
+    "ThreadGoalGetRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/goal/get"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadGoalGetParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadGoalClearParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadGoalClearResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadGoalClearRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/goal/clear"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadGoalClearParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadPermissionsSetParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "permissionProfile"
+      ]
+    },
+    "ThreadPermissionsSetResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadPermissionsSetRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/permissions/set"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadPermissionsSetParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadModelSetParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "model"
+      ]
+    },
+    "ThreadModelSetResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadModelSetRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/model/set"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadModelSetParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadArchiveParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadArchiveResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadArchiveRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/archive"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadArchiveParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadUnarchiveParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadUnarchiveResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadUnarchiveRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/unarchive"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadUnarchiveParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadDeleteParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadDeleteResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "ThreadDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/delete"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadDeleteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadCompactStartParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadCompactStartResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "ThreadCompactStartRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/compact/start"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadCompactStartParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadEventsListParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "after": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadEventsListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ThreadEventsListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/events/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadEventsListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnStartParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "input": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UserInput"
+          }
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "permissions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvalPolicy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnApprovalPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sandboxPolicy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SandboxPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effort": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serviceTier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "personality": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Personality"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientUserMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "responsesapiClientMetadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "additionalContext": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdditionalContext"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "environments": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/JsonObject"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runtimeWorkspaceRoots": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvalsReviewer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovalsReviewer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outputSchema": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "collaborationMode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CollaborationMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "multiAgentMode": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "input"
+      ]
+    },
+    "TurnStartResponse": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "$ref": "#/$defs/CodexTurn"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turn"
+      ]
+    },
+    "TurnStartRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/start"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/TurnStartParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnReadParams": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turnId"
+      ]
+    },
+    "TurnReadResponse": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "$ref": "#/$defs/CodexTurn"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turn"
+      ]
+    },
+    "TurnReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/TurnReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnListParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "TurnListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodexTurn"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "TurnListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/TurnListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnSteerParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "expectedTurnId": {
+          "type": "string"
+        },
+        "input": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UserInput"
+          }
+        },
+        "clientUserMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "responsesapiClientMetadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "additionalContext": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdditionalContext"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "expectedTurnId",
+        "input"
+      ]
+    },
+    "TurnSteerResponse": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turnId"
+      ]
+    },
+    "TurnSteerRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/steer"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/TurnSteerParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnInterruptParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId"
+      ]
+    },
+    "TurnInterruptResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "TurnInterruptRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/interrupt"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/TurnInterruptParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ApprovalListParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ApprovalListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ApprovalListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "approval/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ApprovalListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ApprovalResolveParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "decision": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/ApprovalScope"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "requestId",
+        "decision"
+      ]
+    },
+    "ApprovalResolveResponse": {
+      "$ref": "#/$defs/JsonObject"
+    },
+    "ApprovalResolveRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "approval/resolve"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ApprovalResolveParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "GitDiffParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "GitDiffResponse": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "patch": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DiffFile"
+          }
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "patch",
+        "files",
+        "dirty",
+        "truncated"
+      ]
+    },
+    "GitDiffRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "git/diff"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/GitDiffParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "GitActionParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "action"
+      ]
+    },
+    "GitActionResponse": {
+      "type": "object",
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "returncode": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "output",
+        "returncode"
+      ]
+    },
+    "GitActionRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "git/action"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/GitActionParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewStartParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/ReviewTarget"
+        },
+        "delivery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewDelivery"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "target"
+      ]
+    },
+    "ReviewStartResponse": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "$ref": "#/$defs/CodexTurn"
+        },
+        "reviewThreadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turn",
+        "reviewThreadId"
+      ]
+    },
+    "ReviewStartRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "review/start"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ReviewStartParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentSpawnParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "worktree": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "task"
+      ]
+    },
+    "AgentSpawnResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "AgentSpawnRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/spawn"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AgentSpawnParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentListParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "AgentListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "AgentListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AgentListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentWaitParams": {
+      "type": "object",
+      "properties": {
+        "childThreadId": {
+          "type": "string"
+        },
+        "timeout": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "childThreadId"
+      ]
+    },
+    "AgentWaitResponse": {
+      "$ref": "#/$defs/JsonObject"
+    },
+    "AgentWaitRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/wait"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AgentWaitParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentSteerParams": {
+      "type": "object",
+      "properties": {
+        "childThreadId": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "childThreadId",
+        "input"
+      ]
+    },
+    "AgentSteerResponse": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turnId"
+      ]
+    },
+    "AgentSteerRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/steer"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AgentSteerParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentInterruptParams": {
+      "type": "object",
+      "properties": {
+        "childThreadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "childThreadId"
+      ]
+    },
+    "AgentInterruptResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "AgentInterruptRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/interrupt"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AgentInterruptParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentCloseParams": {
+      "type": "object",
+      "properties": {
+        "childThreadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "childThreadId"
+      ]
+    },
+    "AgentCloseResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "AgentCloseRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/close"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AgentCloseParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "SkillsListParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SkillsListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "SkillsListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "skills/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/SkillsListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "SkillsReadParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "SkillsReadResponse": {
+      "type": "object",
+      "properties": {
+        "skill": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "skill"
+      ]
+    },
+    "SkillsReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "skills/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/SkillsReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "HooksListParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HooksListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "HooksListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "hooks/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/HooksListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "PluginListParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "PluginListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "PluginListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "plugin/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/PluginListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "PluginInstallParams": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PluginInstallResponse": {
+      "type": "object",
+      "properties": {
+        "plugin": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "plugin"
+      ]
+    },
+    "PluginInstallRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "plugin/install"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/PluginInstallParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "PluginUninstallParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "PluginUninstallResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "PluginUninstallRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "plugin/uninstall"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/PluginUninstallParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerConfigureParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "config": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "config"
+      ]
+    },
+    "McpServerConfigureResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "McpServerConfigureRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/configure"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerConfigureParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerRemoveParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "McpServerRemoveResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "McpServerRemoveRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/remove"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerRemoveParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerStatusListParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "McpServerStatusListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "McpServerStatusListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServerStatus/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerStatusListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerToolsListParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "McpServerToolsListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "McpServerToolsListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/tools/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerToolsListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerToolCallParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "tool"
+      ]
+    },
+    "McpServerToolCallResponse": {
+      "type": "object",
+      "properties": {
+        "result": {}
+      },
+      "additionalProperties": false,
+      "required": [
+        "result"
+      ]
+    },
+    "McpServerToolCallRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/tool/call"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerToolCallParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerResourcesListParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "McpServerResourcesListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "McpServerResourcesListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/resources/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerResourcesListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerResourceReadParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "uri"
+      ]
+    },
+    "McpServerResourceReadResponse": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "resource"
+      ]
+    },
+    "McpServerResourceReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/resource/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerResourceReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerPromptsListParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "McpServerPromptsListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "McpServerPromptsListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/prompts/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerPromptsListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "McpServerPromptGetParams": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "arguments": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "prompt"
+      ]
+    },
+    "McpServerPromptGetResponse": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "prompt"
+      ]
+    },
+    "McpServerPromptGetRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "mcpServer/prompt/get"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/McpServerPromptGetParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ClientCommandParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "argument": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "command"
+      ]
+    },
+    "ClientCommandResponse": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "handled": {
+          "type": "boolean"
+        },
+        "command": {
+          "type": "string"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "accepted",
+        "handled",
+        "command",
+        "event"
+      ]
+    },
+    "ClientCommandRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "client/command"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ClientCommandParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ClientCommandListParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "ClientCommandListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ClientCommandListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "client/command/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ClientCommandListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "CommandExecParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "pty": {
+          "type": "boolean"
+        },
+        "networkAccess": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "command"
+      ]
+    },
+    "CommandExecResponse": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/TerminalSession"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session"
+      ]
+    },
+    "CommandExecRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "command/exec"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/CommandExecParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "CommandReadParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sessionId"
+      ]
+    },
+    "CommandReadResponse": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/TerminalSession"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session"
+      ]
+    },
+    "CommandReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "command/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/CommandReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWriteParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "data"
+      ]
+    },
+    "CommandWriteResponse": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/TerminalSession"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session"
+      ]
+    },
+    "CommandWriteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "command/write"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/CommandWriteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "CommandResizeParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "columns": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "rows",
+        "columns"
+      ]
+    },
+    "CommandResizeResponse": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/TerminalSession"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session"
+      ]
+    },
+    "CommandResizeRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "command/resize"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/CommandResizeParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "CommandTerminateParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sessionId"
+      ]
+    },
+    "CommandTerminateResponse": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/TerminalSession"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session"
+      ]
+    },
+    "CommandTerminateRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "command/terminate"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/CommandTerminateParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "CommandListParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "CommandListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalSession"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "CommandListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "command/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/CommandListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AutomationCreateParams": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "runAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "intervalSeconds": {
+          "type": "number"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        },
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "prompt"
+      ]
+    },
+    "AutomationCreateResponse": {
+      "type": "object",
+      "properties": {
+        "automation": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "automation"
+      ]
+    },
+    "AutomationCreateRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "automation/create"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationCreateParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AutomationListParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "AutomationListResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "AutomationListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "automation/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AutomationDeleteParams": {
+      "type": "object",
+      "properties": {
+        "automationId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "automationId"
+      ]
+    },
+    "AutomationDeleteResponse": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "AutomationDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "automation/delete"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationDeleteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "BrowserActionParams": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "experimentalEnabled": {
+          "type": "boolean"
+        },
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "action"
+      ]
+    },
+    "BrowserActionResponse": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "result"
+      ]
+    },
+    "BrowserActionRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "browser/action"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/BrowserActionParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryReadParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "MemoryReadResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "MemoryReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "memory/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/MemoryReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryWriteParams": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {},
+        "consent": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "value"
+      ]
+    },
+    "MemoryWriteResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "MemoryWriteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "memory/write"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/MemoryWriteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryDeleteParams": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ]
+    },
+    "MemoryDeleteResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "MemoryDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "memory/delete"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/MemoryDeleteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ConfigReadParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ConfigReadResponse": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/JsonObject"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projectTrusted": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "config",
+        "cwd",
+        "sources",
+        "projectTrusted"
+      ]
+    },
+    "ConfigReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "config/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ConfigReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ConfigValueWriteParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "value"
+      ]
+    },
+    "ConfigValueWriteResponse": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ]
+    },
+    "ConfigValueWriteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "config/value/write"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ConfigValueWriteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ConfigBatchWriteParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "values"
+      ]
+    },
+    "ConfigBatchWriteResponse": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ]
+    },
+    "ConfigBatchWriteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "config/batchWrite"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ConfigBatchWriteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "DoctorParams": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DoctorResponse": {
+      "$ref": "#/$defs/JsonObject"
+    },
+    "DoctorRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "doctor"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/DoctorParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemCommandExecutionRequestApprovalParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "startedAtMs": {
+          "type": "integer"
+        },
+        "approvalId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "environmentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "networkApprovalContext": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "commandActions": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/JsonObject"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "additionalPermissions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposedExecpolicyAmendment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposedNetworkPolicyAmendments": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/JsonObject"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "availableDecisions": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CommandExecutionApprovalDecision"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "itemId",
+        "startedAtMs",
+        "environmentId"
+      ]
+    },
+    "ItemCommandExecutionRequestApprovalResponse": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/CommandExecutionApprovalDecision"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision"
+      ]
+    },
+    "ItemCommandExecutionRequestApprovalServerRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/commandExecution/requestApproval"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ItemCommandExecutionRequestApprovalParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemFileChangeRequestApprovalParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "startedAtMs": {
+          "type": "integer"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grantRoot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "itemId",
+        "startedAtMs"
+      ]
+    },
+    "ItemFileChangeRequestApprovalResponse": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/FileChangeApprovalDecision"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision"
+      ]
+    },
+    "ItemFileChangeRequestApprovalServerRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/fileChange/requestApproval"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/ItemFileChangeRequestApprovalParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "InitializedParams": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "InitializedNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "initialized"
+        },
+        "params": {
+          "$ref": "#/$defs/InitializedParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ErrorNotificationParams": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/CodexTurnError"
+        },
+        "willRetry": {
+          "type": "boolean"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "error",
+        "willRetry",
+        "threadId",
+        "turnId"
+      ]
+    },
+    "ErrorServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "error"
+        },
+        "params": {
+          "$ref": "#/$defs/ErrorNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadStartedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/$defs/CodexThread"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "thread"
+      ]
+    },
+    "ThreadStartedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/started"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadStartedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadNameUpdatedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "threadName": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadNameUpdatedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/name/updated"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadNameUpdatedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadGoalUpdatedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "goal": {
+          "$ref": "#/$defs/CodexThreadGoal"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "goal"
+      ]
+    },
+    "ThreadGoalUpdatedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/goal/updated"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadGoalUpdatedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadGoalClearedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadGoalClearedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/goal/cleared"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadGoalClearedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadModelUpdatedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "model"
+      ]
+    },
+    "ThreadModelUpdatedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/model/updated"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadModelUpdatedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadPermissionsUpdatedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "permissionProfile": {
+          "$ref": "#/$defs/PermissionProfile"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "permissionProfile"
+      ]
+    },
+    "ThreadPermissionsUpdatedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/permissions/updated"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadPermissionsUpdatedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadArchivedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadArchivedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/archived"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadArchivedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadUnarchivedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId"
+      ]
+    },
+    "ThreadUnarchivedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/unarchived"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadUnarchivedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnStartedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turn": {
+          "$ref": "#/$defs/CodexTurn"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turn"
+      ]
+    },
+    "TurnStartedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/started"
+        },
+        "params": {
+          "$ref": "#/$defs/TurnStartedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "TurnCompletedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turn": {
+          "$ref": "#/$defs/CodexTurn"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turn"
+      ]
+    },
+    "TurnCompletedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "turn/completed"
+        },
+        "params": {
+          "$ref": "#/$defs/TurnCompletedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemStartedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ThreadItem"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "startedAtMs": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "threadId",
+        "turnId",
+        "startedAtMs"
+      ]
+    },
+    "ItemStartedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/started"
+        },
+        "params": {
+          "$ref": "#/$defs/ItemStartedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemCompletedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ThreadItem"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "completedAtMs": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "threadId",
+        "turnId",
+        "completedAtMs"
+      ]
+    },
+    "ItemCompletedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/completed"
+        },
+        "params": {
+          "$ref": "#/$defs/ItemCompletedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemAgentMessageDeltaNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "itemId",
+        "delta"
+      ]
+    },
+    "ItemAgentMessageDeltaServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/agentMessage/delta"
+        },
+        "params": {
+          "$ref": "#/$defs/ItemAgentMessageDeltaNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemReasoningTextDeltaNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "string"
+        },
+        "contentIndex": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "itemId",
+        "delta",
+        "contentIndex"
+      ]
+    },
+    "ItemReasoningTextDeltaServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/reasoning/textDelta"
+        },
+        "params": {
+          "$ref": "#/$defs/ItemReasoningTextDeltaNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemReasoningSummaryTextDeltaNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "string"
+        },
+        "summaryIndex": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "itemId",
+        "delta",
+        "summaryIndex"
+      ]
+    },
+    "ItemReasoningSummaryTextDeltaServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/reasoning/summaryTextDelta"
+        },
+        "params": {
+          "$ref": "#/$defs/ItemReasoningSummaryTextDeltaNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ItemCommandExecutionOutputDeltaNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId",
+        "itemId",
+        "delta"
+      ]
+    },
+    "ItemCommandExecutionOutputDeltaServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "item/commandExecution/outputDelta"
+        },
+        "params": {
+          "$ref": "#/$defs/ItemCommandExecutionOutputDeltaNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ThreadCompactedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "turnId"
+      ]
+    },
+    "ThreadCompactedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "thread/compacted"
+        },
+        "params": {
+          "$ref": "#/$defs/ThreadCompactedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "AgentSpawnedNotificationParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "childThreadId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "worktree": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "threadId",
+        "childThreadId",
+        "role",
+        "worktree"
+      ]
+    },
+    "AgentSpawnedServerNotification": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "agent/spawned"
+        },
+        "params": {
+          "$ref": "#/$defs/AgentSpawnedNotificationParams"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ClientRequest": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/InitializeRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadStartRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadResumeRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadReadRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadListRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadStatusRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadForkRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadNameSetRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadGoalSetRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadGoalGetRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadGoalClearRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadPermissionsSetRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadModelSetRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadArchiveRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadUnarchiveRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadDeleteRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadCompactStartRequest"
+        },
+        {
+          "$ref": "#/$defs/ThreadEventsListRequest"
+        },
+        {
+          "$ref": "#/$defs/TurnStartRequest"
+        },
+        {
+          "$ref": "#/$defs/TurnReadRequest"
+        },
+        {
+          "$ref": "#/$defs/TurnListRequest"
+        },
+        {
+          "$ref": "#/$defs/TurnSteerRequest"
+        },
+        {
+          "$ref": "#/$defs/TurnInterruptRequest"
+        },
+        {
+          "$ref": "#/$defs/ApprovalListRequest"
+        },
+        {
+          "$ref": "#/$defs/ApprovalResolveRequest"
+        },
+        {
+          "$ref": "#/$defs/GitDiffRequest"
+        },
+        {
+          "$ref": "#/$defs/GitActionRequest"
+        },
+        {
+          "$ref": "#/$defs/ReviewStartRequest"
+        },
+        {
+          "$ref": "#/$defs/AgentSpawnRequest"
+        },
+        {
+          "$ref": "#/$defs/AgentListRequest"
+        },
+        {
+          "$ref": "#/$defs/AgentWaitRequest"
+        },
+        {
+          "$ref": "#/$defs/AgentSteerRequest"
+        },
+        {
+          "$ref": "#/$defs/AgentInterruptRequest"
+        },
+        {
+          "$ref": "#/$defs/AgentCloseRequest"
+        },
+        {
+          "$ref": "#/$defs/SkillsListRequest"
+        },
+        {
+          "$ref": "#/$defs/SkillsReadRequest"
+        },
+        {
+          "$ref": "#/$defs/HooksListRequest"
+        },
+        {
+          "$ref": "#/$defs/PluginListRequest"
+        },
+        {
+          "$ref": "#/$defs/PluginInstallRequest"
+        },
+        {
+          "$ref": "#/$defs/PluginUninstallRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerConfigureRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerRemoveRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerStatusListRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerToolsListRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerToolCallRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerResourcesListRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerResourceReadRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerPromptsListRequest"
+        },
+        {
+          "$ref": "#/$defs/McpServerPromptGetRequest"
+        },
+        {
+          "$ref": "#/$defs/ClientCommandRequest"
+        },
+        {
+          "$ref": "#/$defs/ClientCommandListRequest"
+        },
+        {
+          "$ref": "#/$defs/CommandExecRequest"
+        },
+        {
+          "$ref": "#/$defs/CommandReadRequest"
+        },
+        {
+          "$ref": "#/$defs/CommandWriteRequest"
+        },
+        {
+          "$ref": "#/$defs/CommandResizeRequest"
+        },
+        {
+          "$ref": "#/$defs/CommandTerminateRequest"
+        },
+        {
+          "$ref": "#/$defs/CommandListRequest"
+        },
+        {
+          "$ref": "#/$defs/AutomationCreateRequest"
+        },
+        {
+          "$ref": "#/$defs/AutomationListRequest"
+        },
+        {
+          "$ref": "#/$defs/AutomationDeleteRequest"
+        },
+        {
+          "$ref": "#/$defs/BrowserActionRequest"
+        },
+        {
+          "$ref": "#/$defs/MemoryReadRequest"
+        },
+        {
+          "$ref": "#/$defs/MemoryWriteRequest"
+        },
+        {
+          "$ref": "#/$defs/MemoryDeleteRequest"
+        },
+        {
+          "$ref": "#/$defs/ConfigReadRequest"
+        },
+        {
+          "$ref": "#/$defs/ConfigValueWriteRequest"
+        },
+        {
+          "$ref": "#/$defs/ConfigBatchWriteRequest"
+        },
+        {
+          "$ref": "#/$defs/DoctorRequest"
+        }
+      ]
+    },
+    "ClientNotification": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/InitializedNotification"
+        }
+      ]
+    },
+    "ServerNotification": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ErrorServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadStartedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadNameUpdatedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadGoalUpdatedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadGoalClearedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadModelUpdatedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadPermissionsUpdatedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadArchivedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadUnarchivedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/TurnStartedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/TurnCompletedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ItemStartedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ItemCompletedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ItemAgentMessageDeltaServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ItemReasoningTextDeltaServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ItemReasoningSummaryTextDeltaServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ItemCommandExecutionOutputDeltaServerNotification"
+        },
+        {
+          "$ref": "#/$defs/ThreadCompactedServerNotification"
+        },
+        {
+          "$ref": "#/$defs/AgentSpawnedServerNotification"
+        }
+      ]
+    },
+    "ServerRequest": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ItemCommandExecutionRequestApprovalServerRequest"
+        },
+        {
+          "$ref": "#/$defs/ItemFileChangeRequestApprovalServerRequest"
+        }
+      ]
+    },
+    "EventType": {
+      "type": "string",
+      "enum": [
+        "thread/started",
+        "thread/name/updated",
+        "thread/goal/updated",
+        "thread/goal/cleared",
+        "thread/model/updated",
+        "thread/permissions/updated",
+        "thread/context/updated",
+        "thread/archived",
+        "thread/unarchived",
+        "thread/forked",
+        "turn/started",
+        "turn/completed",
+        "turn/failed",
+        "turn/interrupted",
+        "turn/limited",
+        "item/created",
+        "item/started",
+        "item/delta",
+        "item/completed",
+        "item/tool_started",
+        "item/tool_completed",
+        "item/tool_interrupted",
+        "item/model_response",
+        "approval/required",
+        "approval/resolved",
+        "model/call_started",
+        "model/call_completed",
+        "model/call_failed",
+        "agent/checkpoint",
+        "agent/spawned",
+        "client/command",
+        "git/action"
+      ]
+    },
+    "ItemType": {
+      "type": "string",
+      "enum": [
+        "user_message",
+        "assistant_message",
+        "reasoning",
+        "tool",
+        "approval",
+        "review_finding",
+        "compaction",
+        "error",
+        "model_attempt",
+        "checkpoint",
+        "model_response",
+        "client_command",
+        "user_shell"
+      ]
+    }
+  }
+}

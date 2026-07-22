@@ -18,6 +18,8 @@ function statusLabel(status: RunStatus): string {
     failed: "FAILED",
     cancelled: "CANCELLED",
     interrupted: "INTERRUPTED",
+    limited: "LIMIT REACHED",
+    idle: "IDLE",
   }[status];
 }
 
@@ -51,9 +53,9 @@ function ActionBlock({ message }: { message: RawMessage }) {
   return (
     <div className="action-stack">
       {actions.map((action, index) => (
-        <div className="action-block" key={`${action.command}-${index}`}>
-          <div className="action-label"><span>$</span> BASH / {String(index + 1).padStart(2, "0")}</div>
-          <pre>{action.command}</pre>
+        <div className="action-block" key={`${action.tool_call_id || action.command}-${index}`}>
+          <div className="action-label"><span>$</span> {(action.tool_name || "bash").toUpperCase()} / {String(index + 1).padStart(2, "0")}</div>
+          <pre>{action.command || JSON.stringify(action.arguments, null, 2)}</pre>
         </div>
       ))}
     </div>
@@ -106,10 +108,11 @@ export function ApprovalPanel({
 }: {
   approval: ApprovalRequest;
   busy: boolean;
-  onApprove: () => void;
+  onApprove: (scope: "once" | "turn" | "thread") => void;
   onReject: (comment: string) => void;
 }) {
   const [comment, setComment] = useState("");
+  const [scope, setScope] = useState<"once" | "turn" | "thread">("once");
   return (
     <section id="approval-panel" className="approval-panel" aria-label="Command approval" aria-live="assertive" tabIndex={-1}>
       <div className="approval-signal"><span>!</span></div>
@@ -124,7 +127,12 @@ export function ApprovalPanel({
           <input value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Tell the agent what to change…" />
         </label>
         <div className="approval-actions">
-          <button className="button button-approve" disabled={busy} onClick={onApprove}>Approve execution</button>
+          <select value={scope} onChange={(event) => setScope(event.target.value as "once" | "turn" | "thread")}>
+            <option value="once">This action</option>
+            <option value="turn">This turn</option>
+            <option value="thread">This task</option>
+          </select>
+          <button className="button button-approve" disabled={busy} onClick={() => onApprove(scope)}>Approve execution</button>
           <button className="button button-reject" disabled={busy} onClick={() => onReject(comment)}>Reject</button>
         </div>
       </div>
@@ -165,32 +173,35 @@ function RunForm({
   busy,
   onStart,
 }: {
-  defaults: { cwd: string; model: string; mode: "confirm" | "yolo"; cost: number };
+  defaults: { cwd: string; model: string; mode: "confirm" | "yolo"; profile: "default" | "codex"; cost: number };
   busy: boolean;
-  onStart: (form: { task: string; cwd: string; model: string; mode: "confirm" | "yolo"; cost: number; specs: string[] }) => void;
+  onStart: (form: { task: string; cwd: string; model: string; mode: "confirm" | "yolo"; profile: "default" | "codex"; cost: number; specs: string[] }) => void;
 }) {
   const [task, setTask] = useState("");
   const [cwd, setCwd] = useState(defaults.cwd);
   const [model, setModel] = useState(defaults.model);
   const [mode, setMode] = useState(defaults.mode);
+  const [profile, setProfile] = useState(defaults.profile);
   const [cost, setCost] = useState(defaults.cost);
   const [specs, setSpecs] = useState("");
   useEffect(() => {
     setCwd(defaults.cwd);
     setModel(defaults.model);
     setMode(defaults.mode);
+    setProfile(defaults.profile);
     setCost(defaults.cost);
   }, [defaults]);
   return (
     <form className="run-form" onSubmit={(event) => {
       event.preventDefault();
-      onStart({ task, cwd, model, mode, cost, specs: specs.split("\n").map((spec) => spec.trim()).filter(Boolean) });
+      onStart({ task, cwd, model, mode, profile, cost, specs: specs.split("\n").map((spec) => spec.trim()).filter(Boolean) });
     }}>
       <div className="eyebrow">NEW OPERATION</div>
       <label><span>Task</span><textarea required value={task} onChange={(event) => setTask(event.target.value)} placeholder="Describe the change to make…" rows={5} /></label>
       <label><span>Repository path</span><input required value={cwd} onChange={(event) => setCwd(event.target.value)} /></label>
       <label><span>Model</span><input value={model} onChange={(event) => setModel(event.target.value)} placeholder="Uses MSWEA_MODEL_NAME when empty" /></label>
       <div className="form-row">
+        <label><span>Agent</span><select value={profile} onChange={(event) => setProfile(event.target.value as "default" | "codex")}><option value="default">Default</option><option value="codex">Codex / Responses</option></select></label>
         <label><span>Mode</span><select value={mode} onChange={(event) => setMode(event.target.value as "confirm" | "yolo")}><option value="confirm">Confirm</option><option value="yolo">Yolo</option></select></label>
         <label><span>Cost limit</span><input min="0" step="0.5" type="number" value={cost} onChange={(event) => setCost(Number(event.target.value))} /></label>
       </div>
@@ -227,8 +238,9 @@ export default function App() {
     cwd: string;
     model: string;
     mode: "confirm" | "yolo";
+    profile: "default" | "codex";
     cost: number;
-  }>({ cwd: "", model: "", mode: "confirm", cost: 3 });
+  }>({ cwd: "", model: "", mode: "confirm", profile: "default", cost: 3 });
   const [busy, setBusy] = useState(false);
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -244,7 +256,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    api.config().then((config) => setDefaults({ cwd: config.cwd, model: config.model_name, mode: config.mode, cost: config.cost_limit })).catch((error: Error) => dispatch({ type: "error", error: error.message }));
+    api.config().then((config) => setDefaults({ cwd: config.cwd, model: config.model_name, mode: config.mode, profile: config.agent_profile, cost: config.cost_limit })).catch((error: Error) => dispatch({ type: "error", error: error.message }));
     api.runs().then(async (runs) => {
       setHistory(runs);
       const activeRun = runs.find((run) => activeStatuses.includes(run.status));
@@ -266,10 +278,19 @@ export default function App() {
     const handle = (event: MessageEvent<string>) => {
       const runEvent = JSON.parse(event.data) as RunEvent;
       dispatch({ type: "event", event: runEvent });
-      if (["message", "done"].includes(runEvent.type)) void refreshDiff(run.id);
-      if (runEvent.type === "done") void refreshHistory();
+      if (["message", "done", "item/created", "item/completed", "turn/completed"].includes(runEvent.type)) void refreshDiff(run.id);
+      if (["done", "turn/completed", "turn/failed", "turn/interrupted"].includes(runEvent.type)) void refreshHistory();
     };
-    ["snapshot", "status", "message", "approval_required", "error", "done"].forEach((type) => source.addEventListener(type, handle as EventListener));
+    [
+      "snapshot", "status", "message", "approval_required", "error", "done",
+      "item/created", "item/started", "item/delta", "item/completed",
+      "item/tool_started", "item/tool_completed", "item/approval_requested", "item/approval_resolved",
+      "approval/required", "approval/resolved", "turn/started", "turn/completed", "turn/failed", "turn/interrupted", "turn/limited",
+      "thread/started", "thread/name/updated", "thread/goal/updated", "thread/goal/cleared", "thread/model/updated",
+      "thread/permissions/updated", "thread/archived", "thread/unarchived",
+      "agent/checkpoint", "agent/spawned", "item/model_response", "client/command",
+      "model/call_started", "model/call_completed", "model/call_failed",
+    ].forEach((type) => source.addEventListener(type, handle as EventListener));
     source.onopen = () => dispatch({ type: "connection", connected: true });
     source.onerror = () => dispatch({ type: "connection", connected: false });
     return () => source.close();
@@ -281,10 +302,10 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [state.run?.approval?.id, revealApproval]);
 
-  const startRun = async (form: { task: string; cwd: string; model: string; mode: "confirm" | "yolo"; cost: number; specs: string[] }) => {
+  const startRun = async (form: { task: string; cwd: string; model: string; mode: "confirm" | "yolo"; profile: "default" | "codex"; cost: number; specs: string[] }) => {
     setBusy(true);
     try {
-      const run = await api.start({ task: form.task, cwd: form.cwd, model_name: form.model || undefined, mode: form.mode, cost_limit: form.cost, config_specs: form.specs });
+      const run = await api.start({ task: form.task, cwd: form.cwd, model_name: form.model || undefined, mode: form.mode, agent_profile: form.profile, cost_limit: form.cost, config_specs: form.specs });
       dispatch({ type: "select", run, messages: [] });
       setDiff(emptyDiff);
       setShowRail(false);
@@ -310,11 +331,11 @@ export default function App() {
     }
   };
 
-  const decide = async (decision: "approve" | "reject", comment = "") => {
+  const decide = async (decision: "approve" | "reject", comment = "", scope: "once" | "turn" | "thread" = "once") => {
     if (!state.run?.approval) return;
     setDecisionBusy(true);
     try {
-      await api.decide(state.run.id, state.run.approval.id, decision, comment);
+      await api.decide(state.run.id, state.run.approval.id, decision, comment, scope);
     } catch (error) {
       dispatch({ type: "error", error: error instanceof Error ? error.message : "Decision failed" });
     } finally {
@@ -376,7 +397,7 @@ export default function App() {
                   <div className="step-body">{step.messages.map((message, index) => <MessageBlock item={message} key={`${step.index}-${index}`} />)}</div>
                 </section>
               ))}
-              {state.run.approval && <ApprovalPanel approval={state.run.approval} busy={decisionBusy} onApprove={() => decide("approve")} onReject={(comment) => decide("reject", comment)} />}
+              {state.run.approval && <ApprovalPanel approval={state.run.approval} busy={decisionBusy} onApprove={(scope) => decide("approve", "", scope)} onReject={(comment) => decide("reject", comment)} />}
               <details className="debug-drawer"><summary>Debug payloads <span>{debugMessages.length}</span></summary><pre>{JSON.stringify(state.messages.map(({ message }) => message), null, 2)}</pre></details>
             </div>
             </div>
