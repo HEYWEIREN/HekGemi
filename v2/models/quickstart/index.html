@@ -1150,6 +1150,8 @@
       
         
       
+        
+      
     
     
     
@@ -1292,6 +1294,34 @@
     
   
     Environments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/codex-agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Responses-first CodexAgent
   
 
     
@@ -1490,6 +1520,8 @@
       
         
       
+        
+      
     
     
     
@@ -1576,6 +1608,34 @@
     
   
     InteractiveAgent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/agents/codex/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CodexAgent
   
 
     
@@ -4261,9 +4321,9 @@ In newer versions, the location of the config file is printed when you run <code
 <p>Here, <code>drop_params</code> is used to drop any parameters that are not supported by the model.</p>
 </div>
 <div class="tabbed-block">
-<p>For OpenAI models that support the Responses API, you can use the <code>litellm_response_toolcall</code> model class:</p>
+<p>For endpoints that support the Responses API, you can use the <code>litellm_response</code> model class:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">model_class</span><span class="p">:</span><span class="w"> </span><span class="s">"litellm_response_toolcall"</span>
+<span class="w">  </span><span class="nt">model_class</span><span class="p">:</span><span class="w"> </span><span class="s">"litellm_response"</span>
 <span class="w">  </span><span class="nt">model_name</span><span class="p">:</span><span class="w"> </span><span class="s">"openai/gpt-5-mini"</span>
 <span class="w">  </span><span class="nt">model_kwargs</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">drop_params</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
@@ -4384,7 +4444,7 @@ This will almost always default to <code>litellm</code> (with Anthropic models b
 <p><strong><code>litellm</code></strong> (<a href="../../reference/models/litellm/"><code>LitellmModel</code></a>) - <strong>Default and recommended</strong>. Supports most models through <a href="https://github.com/BerriAI/litellm">litellm</a>. Works with OpenAI, Anthropic, Google, and many other providers. Anthropic models automatically get cache control settings when the model name contains "anthropic", "claude", "sonnet", or "opus".</p>
 </li>
 <li>
-<p><strong><code>litellm_response</code></strong> (<a href="../../reference/models/litellm_response_toolcall/"><code>LitellmResponseModel</code></a>) - Specialized version of <code>LitellmModel</code> that uses OpenAI's Responses API with native tool calling. Useful for models like GPT-5 and required for models like GPT-5-codex. Maintains conversation state across turns.</p>
+<p><strong><code>litellm_response</code></strong> (<a href="../../reference/models/litellm_response_toolcall/"><code>LitellmResponseModel</code></a>) - Specialized version of <code>LitellmModel</code> that uses Responses semantics with native tool calling. It replays complete local output items with <code>store: false</code> by default. Stateful continuation through <code>previous_response_id</code> is opt-in and requires an endpoint capability declaration.</p>
 </li>
 <li>
 <p><strong><code>openrouter</code></strong> (<a href="../../reference/models/openrouter/"><code>OpenRouterModel</code></a>) - Direct integration with <a href="https://openrouter.ai/">OpenRouter</a> API for accessing various models through a single endpoint.</p>
