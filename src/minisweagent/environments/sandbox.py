@@ -27,7 +27,7 @@ class SandboxEnvironmentConfig(BaseModel):
     allow_private_network: bool = False
     env: dict[str, str] = {}
     timeout: int = 30
-    protected_paths: list[str] = [".git", ".hekgemi", ".codex", ".agents"]
+    protected_paths: list[str] = [".git", ".hekgemi", ".codex", ".agents/skills"]
 
 
 class SandboxEnvironment(LocalEnvironment):
@@ -131,9 +131,13 @@ class SandboxEnvironment(LocalEnvironment):
 
     def _guard_degraded_command(self, command: str) -> None:
         lowered = f" {command.lower()} "
+        # Allow workspace runtime logs under .agents/logs; still protect other .agents trees.
+        scrubbed = re.sub(r"\.agents[/\\]+logs\b", "", lowered)
         if self.config.mode == "workspace-write" and any(
-            token in lowered for token in (" cd ..", "../", " .git", " .hekgemi", " .codex", " .agents", " ln -s")
+            token in scrubbed for token in (" cd ..", "../", " .git", " .hekgemi", " .codex", " ln -s")
         ):
+            raise PermissionError("The degraded sandbox rejected a protected path or traversal")
+        if self.config.mode == "workspace-write" and re.search(r"\.agents\b", scrubbed):
             raise PermissionError("The degraded sandbox rejected a protected path or traversal")
         if self.config.mode == "read-only" and any(
             token in lowered
@@ -177,16 +181,25 @@ class SandboxEnvironment(LocalEnvironment):
         )
         with self._lock:
             self._process = process
+        watchdog = threading.Timer(max(timeout, 1) + 2, self.cancel)
+        watchdog.daemon = True
+        watchdog.start()
         try:
-            stdout, _ = process.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            self.cancel()
-            stdout, _ = process.communicate()
-            raise subprocess.TimeoutExpired(argv, timeout, output=stdout)
+            try:
+                stdout, _ = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                self.cancel()
+                try:
+                    stdout, _ = process.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    stdout, _ = process.communicate()
+                raise subprocess.TimeoutExpired(argv, timeout, output=stdout)
+            return subprocess.CompletedProcess(argv, process.returncode, stdout=stdout)
         finally:
+            watchdog.cancel()
             with self._lock:
                 self._process = None
-        return subprocess.CompletedProcess(argv, process.returncode, stdout=stdout)
 
     def cancel(self) -> None:
         with self._lock:

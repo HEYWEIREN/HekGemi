@@ -8,6 +8,9 @@ from openai import OpenAI
 from minisweagent.codex_types import ResponsesCapabilities
 from minisweagent.models.litellm_response_model import LitellmResponseModel, LitellmResponseModelConfig
 
+# LiteLLM-only knobs that must not be forwarded to openai.responses.create.
+_LITELLM_ONLY_KWARGS = frozenset({"drop_params", "timeout", "num_retries", "caching", "cache"})
+
 
 class OpenAIResponseModelConfig(LitellmResponseModelConfig):
     client_kwargs: dict[str, Any] = {}
@@ -29,11 +32,16 @@ class OpenAIResponseModel(LitellmResponseModel):
 
     def _query(self, messages: list[dict], *, tools: list[dict] | None = None, **kwargs):
         force_stateless = kwargs.pop("_force_stateless", False)
+        params = {
+            key: value
+            for key, value in (self.config.model_kwargs | self._state_kwargs(force_stateless) | kwargs).items()
+            if key not in _LITELLM_ONLY_KWARGS
+        }
         return self.client.responses.create(
             model=self.config.model_name,
             input=messages,
             tools=self._api_tools(tools),
-            **(self.config.model_kwargs | self._state_kwargs(force_stateless) | kwargs),
+            **params,
         )
 
     def _calculate_cost(self, response) -> dict[str, float]:

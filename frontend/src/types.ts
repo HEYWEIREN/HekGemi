@@ -40,13 +40,27 @@ export type RawMessage = {
   id?: string;
   role?: string;
   type?: string;
+  name?: string;
+  tool?: string;
+  command?: string;
+  status?: string;
+  text?: string;
+  summary?: unknown;
   content?: unknown;
   output?: unknown;
+  aggregatedOutput?: unknown;
+  exitCode?: number;
+  durationMs?: number;
+  changes?: unknown[];
+  arguments?: Record<string, unknown>;
+  isError?: boolean;
+  metadata?: Record<string, unknown>;
   reasoning_content?: string;
   extra?: {
     actions?: { command?: string; tool_name?: string; arguments?: Record<string, unknown>; tool_call_id?: string }[];
     returncode?: number;
     raw_output?: string;
+    exit_status?: string;
     [key: string]: unknown;
   };
   [key: string]: unknown;

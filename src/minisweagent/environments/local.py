@@ -2,6 +2,7 @@ import os
 import platform
 import signal
 import subprocess
+import threading
 from typing import Any
 
 from pydantic import BaseModel
@@ -69,8 +70,27 @@ class LocalEnvironment:
         }
 
 
+def _kill_process_tree(process: subprocess.Popen[str]) -> None:
+    """Kill the shell and any children. Windows process.kill() alone leaves orphans holding pipes."""
+    if process.poll() is not None:
+        return
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        return
+    subprocess.run(
+        ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+        capture_output=True,
+        check=False,
+    )
+    if process.poll() is None:
+        process.kill()
+
+
 def _run(command: str, cwd: str, env: dict[str, str], timeout: int) -> subprocess.CompletedProcess[str]:
-    """Like subprocess.run, but kills the whole process group on timeout so no children are orphaned."""
+    """Like subprocess.run, but kills the whole process tree on timeout so no children are orphaned."""
     process = subprocess.Popen(
         command,
         shell=True,
@@ -83,10 +103,21 @@ def _run(command: str, cwd: str, env: dict[str, str], timeout: int) -> subproces
         stderr=subprocess.STDOUT,
         start_new_session=os.name == "posix",
     )
+    # Watchdog: on some Windows pipe/deadlock cases communicate(timeout=...) never returns.
+    watchdog = threading.Timer(max(timeout, 1) + 2, lambda: _kill_process_tree(process))
+    watchdog.daemon = True
+    watchdog.start()
     try:
-        stdout, _ = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL) if os.name == "posix" else process.kill()
-        stdout, _ = process.communicate()
-        raise subprocess.TimeoutExpired(command, timeout, output=stdout)
-    return subprocess.CompletedProcess(command, process.returncode, stdout=stdout)
+        try:
+            stdout, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_process_tree(process)
+            try:
+                stdout, _ = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                stdout, _ = process.communicate()
+            raise subprocess.TimeoutExpired(command, timeout, output=stdout)
+        return subprocess.CompletedProcess(command, process.returncode, stdout=stdout)
+    finally:
+        watchdog.cancel()

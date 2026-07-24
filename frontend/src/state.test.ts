@@ -23,16 +23,59 @@ function event(type: RunEvent["type"], data: unknown, seq: number): RunEvent {
   return { type, data, seq, timestamp: seq };
 }
 
-test("snapshot establishes state and later events update it once", () => {
-  const snapshot = reducer(initialState, { type: "event", event: event("snapshot", { run, messages: [] }, 3) });
-  const message = { message: { role: "assistant", content: "Working" }, content: "Working" };
-  const updated = reducer(snapshot, { type: "event", event: event("message", message, 4) });
-  const duplicate = reducer(updated, { type: "event", event: event("message", message, 4) });
-
-  expect(updated.run?.id).toBe("run-1");
-  expect(updated.messages).toEqual([message]);
-  expect(duplicate.messages).toHaveLength(1);
+test("snapshot coerces array user content to string", () => {
+  const state = reducer(initialState, {
+    type: "event",
+    event: {
+      type: "snapshot",
+      seq: 3,
+      timestamp: 1,
+      data: {
+        run,
+        messages: [
+          {
+            message: {
+              id: "u1",
+              type: "user_message",
+              role: "user",
+              content: [{ type: "text", text: "hello task" }],
+            },
+            content: [{ type: "text", text: "hello task" }],
+          },
+        ],
+      },
+    },
+  });
+  expect(typeof state.messages[0].content).toBe("string");
+  expect(state.messages[0].content).toBe("hello task");
 });
+
+test("snapshot coerces single content object to string", () => {
+  const state = reducer(initialState, {
+    type: "event",
+    event: {
+      type: "snapshot",
+      seq: 4,
+      timestamp: 1,
+      data: {
+        run,
+        messages: [
+          {
+            message: {
+              id: "u2",
+              type: "user_message",
+              role: "user",
+              content: { type: "text", text: "object task", text_elements: [] },
+            },
+            content: { type: "text", text: "object task", text_elements: [] },
+          },
+        ],
+      },
+    },
+  });
+  expect(state.messages[0].content).toBe("object task");
+});
+
 
 test("status and approval events drive explicit run state", () => {
   const selected = reducer(initialState, { type: "select", run, messages: [] });
@@ -58,7 +101,7 @@ test("messages are grouped from the first assistant response", () => {
   ];
 
   expect(groupSteps(messages)).toEqual([
-    { index: 1, messages: messages.slice(2, 4) },
+    { index: 1, messages: messages.slice(1, 4) },
     { index: 2, messages: messages.slice(4, 6) },
   ]);
 });

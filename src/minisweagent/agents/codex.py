@@ -471,6 +471,8 @@ class CodexAgent(DefaultAgent):
                 content=content,
             )
         )
+        # Compact before the first model call when history is already over the limit.
+        self._maybe_compact()
         result: TurnResult | None = None
         while True:
             try:
@@ -843,7 +845,25 @@ class CodexAgent(DefaultAgent):
         before_tokens = self._estimate_tokens(self.messages)
         if not self.config.auto_compact_token_limit or before_tokens <= self.config.auto_compact_token_limit:
             return
-        self.compact_with_model("auto", "context_limit")
+        try:
+            self.compact_with_model("auto", "context_limit")
+        except Exception as error:
+            # Never abort a turn because auto-compaction failed; fall back locally.
+            compacted = [message for message in self.messages if message.get("role") != "system"]
+            summary = self._local_compaction_summary(compacted)
+            if not summary:
+                return
+            self.compact(
+                summary,
+                keep_tokens=self.config.compact_keep_tokens,
+                metadata={
+                    "trigger": "auto",
+                    "reason": "context_limit",
+                    "implementation": "local_fallback",
+                    "error": str(error) or type(error).__name__,
+                    "beforeTokens": before_tokens,
+                },
+            )
 
     def compact_with_model(
         self, trigger: str = "manual", reason: str = "user_requested", *, emit_item: bool = True
@@ -921,7 +941,23 @@ class CodexAgent(DefaultAgent):
         self._add_usage(self._turn_usage, model_response.get("usage", {}))
         summary = get_content_string(response).strip()
         if not summary:
-            raise ValueError("Compaction model returned an empty summary")
+            summary = self._local_compaction_summary(compacted)
+            metadata["implementation"] = "local_fallback"
+            metadata["error"] = "Compaction model returned an empty summary"
+            if not summary:
+                if emit_item:
+                    self.emit(
+                        "item/completed",
+                        {
+                            "item": {
+                                "id": item_id,
+                                "type": "compaction",
+                                "status": "failed",
+                                "metadata": metadata,
+                            }
+                        },
+                    )
+                raise ValueError("Compaction model returned an empty summary")
         usage = model_response.get("usage", {})
         self.emit("model/call_completed", {"attemptId": attempt_id, "kind": "compaction", "usage": usage})
         self.compact(
@@ -932,6 +968,24 @@ class CodexAgent(DefaultAgent):
             emit_item=emit_item,
         )
         return summary, usage
+
+    @staticmethod
+    def _local_compaction_summary(messages: list[dict], *, limit: int = 12_000) -> str:
+        """Build a non-empty durable summary when the compaction model returns nothing."""
+        lines: list[str] = [
+            "Local compaction fallback (model summary was empty). Preserve these facts for continuity:"
+        ]
+        for message in messages:
+            role = message.get("role") or message.get("type") or "event"
+            text = get_content_string(message).strip()
+            if not text:
+                continue
+            snippet = text if len(text) <= 800 else f"{text[:800]}…"
+            lines.append(f"- {role}: {snippet}")
+        summary = "\n".join(lines)
+        if len(lines) <= 1:
+            return ""
+        return summary if len(summary) <= limit else summary[: limit - 1] + "…"
 
     @staticmethod
     def _estimate_tokens(messages: list[dict]) -> int:

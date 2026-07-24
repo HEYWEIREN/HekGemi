@@ -133,7 +133,10 @@
       "threadId": "string", "objective": "string", "status": "CodexThreadGoalStatus", "tokenBudget": "integer|null",
       "tokensUsed": "integer", "timeUsedSeconds": "integer", "createdAt": "number", "updatedAt": "number"
     }},
-    "JsonObject": {"map": "unknown"}
+    "JsonObject": {"map": "unknown"},
+    "WorkspaceEntry": {"fields": {
+      "name": "string", "path": "string", "type": "string", "size": "integer", "mtime": "number"
+    }}
   },
   "requests": {
     "initialize": {
@@ -182,8 +185,15 @@
     "turn/interrupt": {"params": {"threadId": "string", "turnId": "string"}, "result": {}},
     "approval/list": {"params": {"threadId?": "string"}, "result": {"data": "JsonObject[]"}},
     "approval/resolve": {"params": {"threadId": "string", "requestId": "string", "decision": "ApprovalDecision", "comment?": "string", "scope?": "ApprovalScope"}, "result": "JsonObject"},
-    "git/diff": {"params": {"threadId": "string", "maxBytes?": "integer"}, "result": {"available": "boolean", "patch": "string", "files": "DiffFile[]", "dirty": "boolean", "truncated": "boolean"}},
+    "git/diff": {"params": {"threadId": "string", "maxBytes?": "integer"}, "result": {"available": "boolean", "patch": "string", "files": "DiffFile[]", "dirty": "boolean", "truncated": "boolean", "source?": "string"}},
     "git/action": {"params": {"threadId": "string", "action": "string", "paths?": "string[]", "confirmed?": "boolean"}, "result": {"output": "string", "returncode": "integer"}},
+    "workspace/list": {"params": {"threadId?": "string", "cwd?": "string", "path?": "string"}, "result": {"root": "string", "path": "string", "entries": "WorkspaceEntry[]"}},
+    "workspace/read": {"params": {"threadId?": "string", "cwd?": "string", "path": "string", "offset?": "integer", "limit?": "integer"}, "result": {"path": "string", "binary": "boolean", "truncated": "boolean", "content": "string", "size": "integer", "mtime": "number"}},
+    "workspace/write": {"params": {"threadId?": "string", "cwd?": "string", "path": "string", "content": "string", "expectedMtime?": "number"}, "result": {"path": "string", "size": "integer", "mtime": "number"}},
+    "workspace/pickDirectory": {"params": {"initial?": "string"}, "result": {"path": "string"}},
+    "workspace/pickFiles": {"params": {"initial?": "string", "multiple?": "boolean"}, "result": {"paths": "string[]"}},
+    "workspace/import": {"params": {"threadId?": "string", "cwd?": "string", "dest?": "string", "files": "JsonObject[]"}, "result": {"root": "string", "written": "JsonObject[]"}},
+    "workspace/importFromDialog": {"params": {"threadId?": "string", "cwd?": "string", "dest?": "string", "initial?": "string"}, "result": {"root": "string", "written": "JsonObject[]", "cancelled": "boolean"}},
     "review/start": {
       "params": {"threadId": "string", "target": "ReviewTarget", "delivery?": "ReviewDelivery|null"},
       "result": {"turn": "CodexTurn", "reviewThreadId": "string"}

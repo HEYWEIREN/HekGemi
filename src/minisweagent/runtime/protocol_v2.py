@@ -5,7 +5,7 @@ from typing import Any, Literal, TypeAlias
 from typing_extensions import NotRequired, TypedDict
 
 PROTOCOL_VERSION: Literal["2.0"] = "2.0"
-PROTOCOL_TYPE_DEFINITIONS: dict[str, dict[str, Any]] = {'PermissionProfile': {'enum': ['read-only', 'workspace-write', 'danger-full-access']}, 'ThreadStatus': {'enum': ['idle', 'running', 'closed']}, 'ProtocolTurnStatus': {'enum': ['running', 'completed', 'interrupted', 'failed', 'limited']}, 'ApprovalDecision': {'enum': ['approve', 'reject']}, 'ApprovalScope': {'enum': ['once', 'turn', 'thread']}, 'CommandExecutionApprovalDecision': {'enum': ['accept', 'acceptForSession', 'decline', 'cancel']}, 'FileChangeApprovalDecision': {'enum': ['accept', 'acceptForSession', 'decline', 'cancel']}, 'TurnApprovalPolicy': {'enum': ['untrusted', 'on-request', 'never']}, 'ReasoningSummary': {'enum': ['auto', 'concise', 'detailed', 'none']}, 'Personality': {'enum': ['none', 'friendly', 'pragmatic']}, 'NetworkAccess': {'enum': ['restricted', 'enabled']}, 'ApprovalsReviewer': {'enum': ['user', 'auto_review', 'guardian_subagent']}, 'AdditionalContextKind': {'enum': ['untrusted', 'application']}, 'AdditionalContextEntry': {'fields': {'value': 'string', 'kind': 'AdditionalContextKind'}}, 'AdditionalContext': {'map': 'AdditionalContextEntry'}, 'CollaborationModeKind': {'enum': ['plan', 'default']}, 'CollaborationSettings': {'fields': {'model': 'string', 'reasoning_effort': 'string|null', 'developer_instructions': 'string|null'}}, 'CollaborationMode': {'fields': {'mode': 'CollaborationModeKind', 'settings': 'CollaborationSettings'}}, 'SandboxPolicy': {'variants': [{'type': 'dangerFullAccess'}, {'type': 'readOnly', 'fields': {'networkAccess?': 'boolean'}}, {'type': 'externalSandbox', 'fields': {'networkAccess?': 'NetworkAccess'}}, {'type': 'workspaceWrite', 'fields': {'writableRoots?': 'string[]', 'networkAccess?': 'boolean', 'excludeTmpdirEnvVar?': 'boolean', 'excludeSlashTmp?': 'boolean'}}]}, 'Thread': {'fields': {'id': 'string', 'cwd': 'string', 'status': 'ThreadStatus', 'name': 'string', 'goal': 'string', 'model': 'string', 'permission_profile': 'PermissionProfile', 'git_info': 'JsonObject', 'approval_policy': 'string', 'network_access': 'boolean', 'reasoning_effort': 'string', 'reasoning_summary': 'string', 'service_tier': 'string|null', 'personality': 'string', 'collaboration_mode': 'string', 'developer_instructions': 'string', 'additional_context': 'AdditionalContext', 'parent_thread_id': 'string|null', 'forked_from_id': 'string|null', 'archived': 'boolean', 'created_at': 'number', 'updated_at': 'number', 'last_seq': 'integer'}}, 'Turn': {'fields': {'id': 'string', 'thread_id': 'string', 'kind': 'string', 'context': 'JsonObject', 'status': 'ProtocolTurnStatus', 'started_at': 'number', 'ended_at': 'number|null', 'usage': 'JsonObject', 'error': 'string', 'final_output': 'string'}}, 'ImageDetail': {'enum': ['auto', 'low', 'high', 'original']}, 'ByteRange': {'fields': {'start': 'integer', 'end': 'integer'}}, 'TextElement': {'fields': {'byteRange': 'ByteRange', 'placeholder': 'string|null'}}, 'UserInput': {'variants': [{'type': 'text', 'fields': {'text': 'string', 'text_elements?': 'TextElement[]'}}, {'type': 'image', 'fields': {'url': 'string', 'detail?': 'ImageDetail'}}, {'type': 'localImage', 'fields': {'path': 'string', 'detail?': 'ImageDetail'}}, {'type': 'audio', 'fields': {'url': 'string'}}, {'type': 'localAudio', 'fields': {'path': 'string'}}, {'type': 'skill', 'fields': {'name': 'string', 'path': 'string'}}, {'type': 'mention', 'fields': {'name': 'string', 'path': 'string'}}]}, 'Item': {'fields': {'id': 'string', 'type': 'ItemType', 'status': 'string', 'content': 'string|UserInput[]', 'summary': 'string', 'output': 'string', 'callId': 'string', 'name': 'string', 'isError': 'boolean', 'metadata': 'JsonObject'}}, 'Event': {'fields': {'id': 'string', 'thread_id': 'string', 'turn_id': 'string|null', 'seq': 'integer', 'type': 'EventType', 'timestamp': 'number', 'data': 'JsonObject'}}, 'TerminalSession': {'fields': {'id': 'string', 'cwd': 'string', 'pid': 'integer', 'running': 'boolean', 'returncode': 'integer|null', 'output': 'string', 'offset': 'integer'}}, 'DiffFile': {'fields': {'status': 'string', 'path': 'string'}}, 'ClientInfo': {'fields': {'name': 'string', 'title': 'string|null', 'version': 'string'}}, 'InitializeCapabilities': {'fields': {'experimentalApi': 'boolean', 'requestAttestation': 'boolean', 'mcpServerOpenaiFormElicitation?': 'boolean', 'optOutNotificationMethods?': 'string[]|null'}}, 'CodexThreadStatus': {'variants': [{'type': 'notLoaded'}, {'type': 'idle'}, {'type': 'systemError'}, {'type': 'active', 'fields': {'activeFlags': 'string[]'}}]}, 'CodexTurnStatus': {'enum': ['inProgress', 'completed', 'interrupted', 'failed']}, 'CodexTurnItemsView': {'enum': ['notLoaded', 'summary', 'full']}, 'CommandExecutionSource': {'enum': ['agent', 'userShell', 'unifiedExecStartup', 'unifiedExecInteraction']}, 'CommandExecutionStatus': {'enum': ['inProgress', 'completed', 'failed', 'declined']}, 'PatchApplyStatus': {'enum': ['inProgress', 'completed', 'failed', 'declined']}, 'ReviewDelivery': {'enum': ['inline', 'detached']}, 'ReviewTarget': {'variants': [{'type': 'uncommittedChanges'}, {'type': 'baseBranch', 'fields': {'branch': 'string'}}, {'type': 'commit', 'fields': {'sha': 'string', 'title?': 'string|null'}}, {'type': 'custom', 'fields': {'instructions': 'string'}}]}, 'PatchChangeKind': {'variants': [{'type': 'add'}, {'type': 'delete'}, {'type': 'update', 'fields': {'move_path': 'string|null'}}]}, 'CodexTurnError': {'fields': {'message': 'string', 'codexErrorInfo': 'JsonObject|null', 'additionalDetails': 'string|null'}}, 'CodexGitInfo': {'fields': {'sha': 'string|null', 'branch': 'string|null', 'originUrl': 'string|null'}}, 'FileUpdateChange': {'fields': {'path': 'string', 'kind': 'PatchChangeKind', 'diff': 'string'}}, 'ThreadItem': {'variants': [{'type': 'userMessage', 'fields': {'id': 'string', 'clientId': 'string|null', 'content': 'UserInput[]'}}, {'type': 'agentMessage', 'fields': {'id': 'string', 'text': 'string', 'phase': 'string|null', 'memoryCitation': 'JsonObject|null'}}, {'type': 'reasoning', 'fields': {'id': 'string', 'summary': 'string[]', 'content': 'string[]'}}, {'type': 'reviewFinding', 'fields': {'id': 'string', 'title': 'string', 'body': 'string', 'file': 'string', 'start': 'integer|null', 'end': 'integer|null', 'priority': 'integer'}}, {'type': 'commandExecution', 'fields': {'id': 'string', 'command': 'string', 'cwd': 'string', 'processId': 'string|null', 'source': 'CommandExecutionSource', 'status': 'CommandExecutionStatus', 'commandActions': 'JsonObject[]', 'aggregatedOutput': 'string|null', 'exitCode': 'integer|null', 'durationMs': 'number|null'}}, {'type': 'fileChange', 'fields': {'id': 'string', 'changes': 'FileUpdateChange[]', 'status': 'PatchApplyStatus'}}, {'type': 'contextCompaction', 'fields': {'id': 'string'}}]}, 'CodexTurn': {'fields': {'id': 'string', 'items': 'ThreadItem[]', 'itemsView': 'CodexTurnItemsView', 'status': 'CodexTurnStatus', 'error': 'CodexTurnError|null', 'startedAt': 'number|null', 'completedAt': 'number|null', 'durationMs': 'number|null'}}, 'CodexThread': {'fields': {'id': 'string', 'sessionId': 'string', 'forkedFromId': 'string|null', 'parentThreadId': 'string|null', 'preview': 'string', 'ephemeral': 'boolean', 'modelProvider': 'string', 'createdAt': 'number', 'updatedAt': 'number', 'recencyAt': 'number|null', 'status': 'CodexThreadStatus', 'path': 'string|null', 'cwd': 'string', 'cliVersion': 'string', 'source': 'string', 'threadSource': 'string|null', 'agentNickname': 'string|null', 'agentRole': 'string|null', 'gitInfo': 'CodexGitInfo|null', 'name': 'string|null', 'turns': 'CodexTurn[]'}}, 'CodexThreadGoalStatus': {'enum': ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']}, 'CodexThreadGoal': {'fields': {'threadId': 'string', 'objective': 'string', 'status': 'CodexThreadGoalStatus', 'tokenBudget': 'integer|null', 'tokensUsed': 'integer', 'timeUsedSeconds': 'integer', 'createdAt': 'number', 'updatedAt': 'number'}}, 'JsonObject': {'map': 'unknown'}, 'EventType': {'enum': ['thread/started', 'thread/name/updated', 'thread/goal/updated', 'thread/goal/cleared', 'thread/model/updated', 'thread/permissions/updated', 'thread/context/updated', 'thread/archived', 'thread/unarchived', 'thread/forked', 'turn/started', 'turn/completed', 'turn/failed', 'turn/interrupted', 'turn/limited', 'item/created', 'item/started', 'item/delta', 'item/completed', 'item/tool_started', 'item/tool_completed', 'item/tool_interrupted', 'item/model_response', 'approval/required', 'approval/resolved', 'model/call_started', 'model/call_completed', 'model/call_failed', 'agent/checkpoint', 'agent/spawned', 'client/command', 'git/action']}, 'ItemType': {'enum': ['user_message', 'assistant_message', 'reasoning', 'tool', 'approval', 'review_finding', 'compaction', 'error', 'model_attempt', 'checkpoint', 'model_response', 'client_command', 'user_shell']}, 'InitializeResponse': {'fields': {'userAgent': 'string', 'codexHome': 'string', 'platformFamily': 'string', 'platformOs': 'string', 'protocolVersion': 'string', 'serverInfo': 'JsonObject', 'capabilities': 'JsonObject'}}, 'ThreadStartResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadResumeResponse': {'fields': {'thread': 'CodexThread', 'model': 'string', 'permissionProfile': 'PermissionProfile', 'usage': 'JsonObject', 'turns': 'CodexTurn[]', 'items': 'ThreadItem[]', 'events': 'Event[]', 'cursor': 'integer', 'pendingApprovals': 'JsonObject[]'}}, 'ThreadReadResponse': {'fields': {'thread': 'CodexThread', 'model': 'string', 'permissionProfile': 'PermissionProfile', 'usage': 'JsonObject', 'turns?': 'CodexTurn[]', 'items?': 'ThreadItem[]'}}, 'ThreadListResponse': {'fields': {'data': 'CodexThread[]'}}, 'ThreadStatusResponse': {'fields': {'thread': 'CodexThread', 'permissionProfile': 'PermissionProfile', 'usage': 'JsonObject', 'mode': 'string', 'maturity': 'string', 'model': 'JsonObject', 'calls': 'JsonObject', 'activity': 'JsonObject', 'sandbox': 'JsonObject', 'git': 'JsonObject'}}, 'ThreadForkResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadNameSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadGoalSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadGoalGetResponse': {'fields': {'goal': 'string'}}, 'ThreadGoalClearResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadPermissionsSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadModelSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadArchiveResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadUnarchiveResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadDeleteResponse': {'fields': {}}, 'ThreadCompactStartResponse': {'fields': {}}, 'ThreadEventsListResponse': {'fields': {'data': 'Event[]'}}, 'TurnStartResponse': {'fields': {'turn': 'CodexTurn'}}, 'TurnReadResponse': {'fields': {'turn': 'CodexTurn'}}, 'TurnListResponse': {'fields': {'data': 'CodexTurn[]'}}, 'TurnSteerResponse': {'fields': {'turnId': 'string'}}, 'TurnInterruptResponse': {'fields': {}}, 'ApprovalListResponse': {'fields': {'data': 'JsonObject[]'}}, 'GitDiffResponse': {'fields': {'available': 'boolean', 'patch': 'string', 'files': 'DiffFile[]', 'dirty': 'boolean', 'truncated': 'boolean'}}, 'GitActionResponse': {'fields': {'output': 'string', 'returncode': 'integer'}}, 'ReviewStartResponse': {'fields': {'turn': 'CodexTurn', 'reviewThreadId': 'string'}}, 'AgentSpawnResponse': {'fields': {'thread': 'CodexThread'}}, 'AgentListResponse': {'fields': {'data': 'JsonObject[]'}}, 'AgentSteerResponse': {'fields': {'turnId': 'string'}}, 'AgentInterruptResponse': {'fields': {'thread': 'CodexThread'}}, 'AgentCloseResponse': {'fields': {'thread': 'CodexThread'}}, 'SkillsListResponse': {'fields': {'data': 'JsonObject[]'}}, 'SkillsReadResponse': {'fields': {'skill': 'JsonObject'}}, 'HooksListResponse': {'fields': {'data': 'JsonObject[]'}}, 'PluginListResponse': {'fields': {'data': 'JsonObject[]'}}, 'PluginInstallResponse': {'fields': {'plugin': 'JsonObject'}}, 'PluginUninstallResponse': {'fields': {}}, 'McpServerConfigureResponse': {'fields': {}}, 'McpServerRemoveResponse': {'fields': {}}, 'McpServerStatusListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerToolsListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerToolCallResponse': {'fields': {'result': 'unknown'}}, 'McpServerResourcesListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerResourceReadResponse': {'fields': {'resource': 'JsonObject'}}, 'McpServerPromptsListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerPromptGetResponse': {'fields': {'prompt': 'JsonObject'}}, 'ClientCommandResponse': {'fields': {'accepted': 'boolean', 'handled': 'boolean', 'command': 'string', 'event': 'Event'}}, 'ClientCommandListResponse': {'fields': {'data': 'JsonObject[]'}}, 'CommandExecResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandReadResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandWriteResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandResizeResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandTerminateResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandListResponse': {'fields': {'data': 'TerminalSession[]'}}, 'AutomationCreateResponse': {'fields': {'automation': 'JsonObject'}}, 'AutomationListResponse': {'fields': {'data': 'JsonObject[]'}}, 'AutomationDeleteResponse': {'fields': {}}, 'BrowserActionResponse': {'fields': {'result': 'JsonObject'}}, 'MemoryReadResponse': {'fields': {'data': 'JsonObject'}}, 'MemoryWriteResponse': {'fields': {'data': 'JsonObject'}}, 'MemoryDeleteResponse': {'fields': {'data': 'JsonObject'}}, 'ConfigReadResponse': {'fields': {'config': 'JsonObject', 'cwd': 'string', 'sources': 'string[]', 'projectTrusted': 'boolean'}}, 'ConfigValueWriteResponse': {'fields': {'path': 'string'}}, 'ConfigBatchWriteResponse': {'fields': {'path': 'string'}}, 'ItemCommandExecutionRequestApprovalResponse': {'fields': {'decision': 'CommandExecutionApprovalDecision'}}, 'ItemFileChangeRequestApprovalResponse': {'fields': {'decision': 'FileChangeApprovalDecision'}}}
+PROTOCOL_TYPE_DEFINITIONS: dict[str, dict[str, Any]] = {'PermissionProfile': {'enum': ['read-only', 'workspace-write', 'danger-full-access']}, 'ThreadStatus': {'enum': ['idle', 'running', 'closed']}, 'ProtocolTurnStatus': {'enum': ['running', 'completed', 'interrupted', 'failed', 'limited']}, 'ApprovalDecision': {'enum': ['approve', 'reject']}, 'ApprovalScope': {'enum': ['once', 'turn', 'thread']}, 'CommandExecutionApprovalDecision': {'enum': ['accept', 'acceptForSession', 'decline', 'cancel']}, 'FileChangeApprovalDecision': {'enum': ['accept', 'acceptForSession', 'decline', 'cancel']}, 'TurnApprovalPolicy': {'enum': ['untrusted', 'on-request', 'never']}, 'ReasoningSummary': {'enum': ['auto', 'concise', 'detailed', 'none']}, 'Personality': {'enum': ['none', 'friendly', 'pragmatic']}, 'NetworkAccess': {'enum': ['restricted', 'enabled']}, 'ApprovalsReviewer': {'enum': ['user', 'auto_review', 'guardian_subagent']}, 'AdditionalContextKind': {'enum': ['untrusted', 'application']}, 'AdditionalContextEntry': {'fields': {'value': 'string', 'kind': 'AdditionalContextKind'}}, 'AdditionalContext': {'map': 'AdditionalContextEntry'}, 'CollaborationModeKind': {'enum': ['plan', 'default']}, 'CollaborationSettings': {'fields': {'model': 'string', 'reasoning_effort': 'string|null', 'developer_instructions': 'string|null'}}, 'CollaborationMode': {'fields': {'mode': 'CollaborationModeKind', 'settings': 'CollaborationSettings'}}, 'SandboxPolicy': {'variants': [{'type': 'dangerFullAccess'}, {'type': 'readOnly', 'fields': {'networkAccess?': 'boolean'}}, {'type': 'externalSandbox', 'fields': {'networkAccess?': 'NetworkAccess'}}, {'type': 'workspaceWrite', 'fields': {'writableRoots?': 'string[]', 'networkAccess?': 'boolean', 'excludeTmpdirEnvVar?': 'boolean', 'excludeSlashTmp?': 'boolean'}}]}, 'Thread': {'fields': {'id': 'string', 'cwd': 'string', 'status': 'ThreadStatus', 'name': 'string', 'goal': 'string', 'model': 'string', 'permission_profile': 'PermissionProfile', 'git_info': 'JsonObject', 'approval_policy': 'string', 'network_access': 'boolean', 'reasoning_effort': 'string', 'reasoning_summary': 'string', 'service_tier': 'string|null', 'personality': 'string', 'collaboration_mode': 'string', 'developer_instructions': 'string', 'additional_context': 'AdditionalContext', 'parent_thread_id': 'string|null', 'forked_from_id': 'string|null', 'archived': 'boolean', 'created_at': 'number', 'updated_at': 'number', 'last_seq': 'integer'}}, 'Turn': {'fields': {'id': 'string', 'thread_id': 'string', 'kind': 'string', 'context': 'JsonObject', 'status': 'ProtocolTurnStatus', 'started_at': 'number', 'ended_at': 'number|null', 'usage': 'JsonObject', 'error': 'string', 'final_output': 'string'}}, 'ImageDetail': {'enum': ['auto', 'low', 'high', 'original']}, 'ByteRange': {'fields': {'start': 'integer', 'end': 'integer'}}, 'TextElement': {'fields': {'byteRange': 'ByteRange', 'placeholder': 'string|null'}}, 'UserInput': {'variants': [{'type': 'text', 'fields': {'text': 'string', 'text_elements?': 'TextElement[]'}}, {'type': 'image', 'fields': {'url': 'string', 'detail?': 'ImageDetail'}}, {'type': 'localImage', 'fields': {'path': 'string', 'detail?': 'ImageDetail'}}, {'type': 'audio', 'fields': {'url': 'string'}}, {'type': 'localAudio', 'fields': {'path': 'string'}}, {'type': 'skill', 'fields': {'name': 'string', 'path': 'string'}}, {'type': 'mention', 'fields': {'name': 'string', 'path': 'string'}}]}, 'Item': {'fields': {'id': 'string', 'type': 'ItemType', 'status': 'string', 'content': 'string|UserInput[]', 'summary': 'string', 'output': 'string', 'callId': 'string', 'name': 'string', 'isError': 'boolean', 'metadata': 'JsonObject'}}, 'Event': {'fields': {'id': 'string', 'thread_id': 'string', 'turn_id': 'string|null', 'seq': 'integer', 'type': 'EventType', 'timestamp': 'number', 'data': 'JsonObject'}}, 'TerminalSession': {'fields': {'id': 'string', 'cwd': 'string', 'pid': 'integer', 'running': 'boolean', 'returncode': 'integer|null', 'output': 'string', 'offset': 'integer'}}, 'DiffFile': {'fields': {'status': 'string', 'path': 'string'}}, 'ClientInfo': {'fields': {'name': 'string', 'title': 'string|null', 'version': 'string'}}, 'InitializeCapabilities': {'fields': {'experimentalApi': 'boolean', 'requestAttestation': 'boolean', 'mcpServerOpenaiFormElicitation?': 'boolean', 'optOutNotificationMethods?': 'string[]|null'}}, 'CodexThreadStatus': {'variants': [{'type': 'notLoaded'}, {'type': 'idle'}, {'type': 'systemError'}, {'type': 'active', 'fields': {'activeFlags': 'string[]'}}]}, 'CodexTurnStatus': {'enum': ['inProgress', 'completed', 'interrupted', 'failed']}, 'CodexTurnItemsView': {'enum': ['notLoaded', 'summary', 'full']}, 'CommandExecutionSource': {'enum': ['agent', 'userShell', 'unifiedExecStartup', 'unifiedExecInteraction']}, 'CommandExecutionStatus': {'enum': ['inProgress', 'completed', 'failed', 'declined']}, 'PatchApplyStatus': {'enum': ['inProgress', 'completed', 'failed', 'declined']}, 'ReviewDelivery': {'enum': ['inline', 'detached']}, 'ReviewTarget': {'variants': [{'type': 'uncommittedChanges'}, {'type': 'baseBranch', 'fields': {'branch': 'string'}}, {'type': 'commit', 'fields': {'sha': 'string', 'title?': 'string|null'}}, {'type': 'custom', 'fields': {'instructions': 'string'}}]}, 'PatchChangeKind': {'variants': [{'type': 'add'}, {'type': 'delete'}, {'type': 'update', 'fields': {'move_path': 'string|null'}}]}, 'CodexTurnError': {'fields': {'message': 'string', 'codexErrorInfo': 'JsonObject|null', 'additionalDetails': 'string|null'}}, 'CodexGitInfo': {'fields': {'sha': 'string|null', 'branch': 'string|null', 'originUrl': 'string|null'}}, 'FileUpdateChange': {'fields': {'path': 'string', 'kind': 'PatchChangeKind', 'diff': 'string'}}, 'ThreadItem': {'variants': [{'type': 'userMessage', 'fields': {'id': 'string', 'clientId': 'string|null', 'content': 'UserInput[]'}}, {'type': 'agentMessage', 'fields': {'id': 'string', 'text': 'string', 'phase': 'string|null', 'memoryCitation': 'JsonObject|null'}}, {'type': 'reasoning', 'fields': {'id': 'string', 'summary': 'string[]', 'content': 'string[]'}}, {'type': 'reviewFinding', 'fields': {'id': 'string', 'title': 'string', 'body': 'string', 'file': 'string', 'start': 'integer|null', 'end': 'integer|null', 'priority': 'integer'}}, {'type': 'commandExecution', 'fields': {'id': 'string', 'command': 'string', 'cwd': 'string', 'processId': 'string|null', 'source': 'CommandExecutionSource', 'status': 'CommandExecutionStatus', 'commandActions': 'JsonObject[]', 'aggregatedOutput': 'string|null', 'exitCode': 'integer|null', 'durationMs': 'number|null'}}, {'type': 'fileChange', 'fields': {'id': 'string', 'changes': 'FileUpdateChange[]', 'status': 'PatchApplyStatus'}}, {'type': 'contextCompaction', 'fields': {'id': 'string'}}]}, 'CodexTurn': {'fields': {'id': 'string', 'items': 'ThreadItem[]', 'itemsView': 'CodexTurnItemsView', 'status': 'CodexTurnStatus', 'error': 'CodexTurnError|null', 'startedAt': 'number|null', 'completedAt': 'number|null', 'durationMs': 'number|null'}}, 'CodexThread': {'fields': {'id': 'string', 'sessionId': 'string', 'forkedFromId': 'string|null', 'parentThreadId': 'string|null', 'preview': 'string', 'ephemeral': 'boolean', 'modelProvider': 'string', 'createdAt': 'number', 'updatedAt': 'number', 'recencyAt': 'number|null', 'status': 'CodexThreadStatus', 'path': 'string|null', 'cwd': 'string', 'cliVersion': 'string', 'source': 'string', 'threadSource': 'string|null', 'agentNickname': 'string|null', 'agentRole': 'string|null', 'gitInfo': 'CodexGitInfo|null', 'name': 'string|null', 'turns': 'CodexTurn[]'}}, 'CodexThreadGoalStatus': {'enum': ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']}, 'CodexThreadGoal': {'fields': {'threadId': 'string', 'objective': 'string', 'status': 'CodexThreadGoalStatus', 'tokenBudget': 'integer|null', 'tokensUsed': 'integer', 'timeUsedSeconds': 'integer', 'createdAt': 'number', 'updatedAt': 'number'}}, 'JsonObject': {'map': 'unknown'}, 'WorkspaceEntry': {'fields': {'name': 'string', 'path': 'string', 'type': 'string', 'size': 'integer', 'mtime': 'number'}}, 'EventType': {'enum': ['thread/started', 'thread/name/updated', 'thread/goal/updated', 'thread/goal/cleared', 'thread/model/updated', 'thread/permissions/updated', 'thread/context/updated', 'thread/archived', 'thread/unarchived', 'thread/forked', 'turn/started', 'turn/completed', 'turn/failed', 'turn/interrupted', 'turn/limited', 'item/created', 'item/started', 'item/delta', 'item/completed', 'item/tool_started', 'item/tool_completed', 'item/tool_interrupted', 'item/model_response', 'approval/required', 'approval/resolved', 'model/call_started', 'model/call_completed', 'model/call_failed', 'agent/checkpoint', 'agent/spawned', 'client/command', 'git/action']}, 'ItemType': {'enum': ['user_message', 'assistant_message', 'reasoning', 'tool', 'approval', 'review_finding', 'compaction', 'error', 'model_attempt', 'checkpoint', 'model_response', 'client_command', 'user_shell']}, 'InitializeResponse': {'fields': {'userAgent': 'string', 'codexHome': 'string', 'platformFamily': 'string', 'platformOs': 'string', 'protocolVersion': 'string', 'serverInfo': 'JsonObject', 'capabilities': 'JsonObject'}}, 'ThreadStartResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadResumeResponse': {'fields': {'thread': 'CodexThread', 'model': 'string', 'permissionProfile': 'PermissionProfile', 'usage': 'JsonObject', 'turns': 'CodexTurn[]', 'items': 'ThreadItem[]', 'events': 'Event[]', 'cursor': 'integer', 'pendingApprovals': 'JsonObject[]'}}, 'ThreadReadResponse': {'fields': {'thread': 'CodexThread', 'model': 'string', 'permissionProfile': 'PermissionProfile', 'usage': 'JsonObject', 'turns?': 'CodexTurn[]', 'items?': 'ThreadItem[]'}}, 'ThreadListResponse': {'fields': {'data': 'CodexThread[]'}}, 'ThreadStatusResponse': {'fields': {'thread': 'CodexThread', 'permissionProfile': 'PermissionProfile', 'usage': 'JsonObject', 'mode': 'string', 'maturity': 'string', 'model': 'JsonObject', 'calls': 'JsonObject', 'activity': 'JsonObject', 'sandbox': 'JsonObject', 'git': 'JsonObject'}}, 'ThreadForkResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadNameSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadGoalSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadGoalGetResponse': {'fields': {'goal': 'string'}}, 'ThreadGoalClearResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadPermissionsSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadModelSetResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadArchiveResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadUnarchiveResponse': {'fields': {'thread': 'CodexThread'}}, 'ThreadDeleteResponse': {'fields': {}}, 'ThreadCompactStartResponse': {'fields': {}}, 'ThreadEventsListResponse': {'fields': {'data': 'Event[]'}}, 'TurnStartResponse': {'fields': {'turn': 'CodexTurn'}}, 'TurnReadResponse': {'fields': {'turn': 'CodexTurn'}}, 'TurnListResponse': {'fields': {'data': 'CodexTurn[]'}}, 'TurnSteerResponse': {'fields': {'turnId': 'string'}}, 'TurnInterruptResponse': {'fields': {}}, 'ApprovalListResponse': {'fields': {'data': 'JsonObject[]'}}, 'GitDiffResponse': {'fields': {'available': 'boolean', 'patch': 'string', 'files': 'DiffFile[]', 'dirty': 'boolean', 'truncated': 'boolean', 'source?': 'string'}}, 'GitActionResponse': {'fields': {'output': 'string', 'returncode': 'integer'}}, 'WorkspaceListResponse': {'fields': {'root': 'string', 'path': 'string', 'entries': 'WorkspaceEntry[]'}}, 'WorkspaceReadResponse': {'fields': {'path': 'string', 'binary': 'boolean', 'truncated': 'boolean', 'content': 'string', 'size': 'integer', 'mtime': 'number'}}, 'WorkspaceWriteResponse': {'fields': {'path': 'string', 'size': 'integer', 'mtime': 'number'}}, 'WorkspacePickDirectoryResponse': {'fields': {'path': 'string'}}, 'WorkspacePickFilesResponse': {'fields': {'paths': 'string[]'}}, 'WorkspaceImportResponse': {'fields': {'root': 'string', 'written': 'JsonObject[]'}}, 'WorkspaceImportFromDialogResponse': {'fields': {'root': 'string', 'written': 'JsonObject[]', 'cancelled': 'boolean'}}, 'ReviewStartResponse': {'fields': {'turn': 'CodexTurn', 'reviewThreadId': 'string'}}, 'AgentSpawnResponse': {'fields': {'thread': 'CodexThread'}}, 'AgentListResponse': {'fields': {'data': 'JsonObject[]'}}, 'AgentSteerResponse': {'fields': {'turnId': 'string'}}, 'AgentInterruptResponse': {'fields': {'thread': 'CodexThread'}}, 'AgentCloseResponse': {'fields': {'thread': 'CodexThread'}}, 'SkillsListResponse': {'fields': {'data': 'JsonObject[]'}}, 'SkillsReadResponse': {'fields': {'skill': 'JsonObject'}}, 'HooksListResponse': {'fields': {'data': 'JsonObject[]'}}, 'PluginListResponse': {'fields': {'data': 'JsonObject[]'}}, 'PluginInstallResponse': {'fields': {'plugin': 'JsonObject'}}, 'PluginUninstallResponse': {'fields': {}}, 'McpServerConfigureResponse': {'fields': {}}, 'McpServerRemoveResponse': {'fields': {}}, 'McpServerStatusListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerToolsListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerToolCallResponse': {'fields': {'result': 'unknown'}}, 'McpServerResourcesListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerResourceReadResponse': {'fields': {'resource': 'JsonObject'}}, 'McpServerPromptsListResponse': {'fields': {'data': 'JsonObject[]'}}, 'McpServerPromptGetResponse': {'fields': {'prompt': 'JsonObject'}}, 'ClientCommandResponse': {'fields': {'accepted': 'boolean', 'handled': 'boolean', 'command': 'string', 'event': 'Event'}}, 'ClientCommandListResponse': {'fields': {'data': 'JsonObject[]'}}, 'CommandExecResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandReadResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandWriteResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandResizeResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandTerminateResponse': {'fields': {'session': 'TerminalSession'}}, 'CommandListResponse': {'fields': {'data': 'TerminalSession[]'}}, 'AutomationCreateResponse': {'fields': {'automation': 'JsonObject'}}, 'AutomationListResponse': {'fields': {'data': 'JsonObject[]'}}, 'AutomationDeleteResponse': {'fields': {}}, 'BrowserActionResponse': {'fields': {'result': 'JsonObject'}}, 'MemoryReadResponse': {'fields': {'data': 'JsonObject'}}, 'MemoryWriteResponse': {'fields': {'data': 'JsonObject'}}, 'MemoryDeleteResponse': {'fields': {'data': 'JsonObject'}}, 'ConfigReadResponse': {'fields': {'config': 'JsonObject', 'cwd': 'string', 'sources': 'string[]', 'projectTrusted': 'boolean'}}, 'ConfigValueWriteResponse': {'fields': {'path': 'string'}}, 'ConfigBatchWriteResponse': {'fields': {'path': 'string'}}, 'ItemCommandExecutionRequestApprovalResponse': {'fields': {'decision': 'CommandExecutionApprovalDecision'}}, 'ItemFileChangeRequestApprovalResponse': {'fields': {'decision': 'FileChangeApprovalDecision'}}}
 RequestId: TypeAlias = int | str
 RpcMethod = Literal[
     "initialize",
@@ -35,6 +35,13 @@ RpcMethod = Literal[
     "approval/resolve",
     "git/diff",
     "git/action",
+    "workspace/list",
+    "workspace/read",
+    "workspace/write",
+    "workspace/pickDirectory",
+    "workspace/pickFiles",
+    "workspace/import",
+    "workspace/importFromDialog",
     "review/start",
     "agent/spawn",
     "agent/list",
@@ -614,6 +621,13 @@ class CodexThreadGoal(TypedDict):
     createdAt: float
     updatedAt: float
 
+class WorkspaceEntry(TypedDict):
+    name: str
+    path: str
+    type: str
+    size: int
+    mtime: float
+
 class InitializeParams(TypedDict):
     clientInfo: ClientInfo
     capabilities: InitializeCapabilities | None
@@ -971,6 +985,7 @@ class GitDiffResponse(TypedDict):
     files: list[DiffFile]
     dirty: bool
     truncated: bool
+    source: NotRequired[str]
 
 class GitDiffRequest(TypedDict):
     method: Literal["git/diff"]
@@ -991,6 +1006,112 @@ class GitActionRequest(TypedDict):
     method: Literal["git/action"]
     id: RequestId
     params: GitActionParams
+
+class WorkspaceListParams(TypedDict):
+    threadId: NotRequired[str]
+    cwd: NotRequired[str]
+    path: NotRequired[str]
+
+class WorkspaceListResponse(TypedDict):
+    root: str
+    path: str
+    entries: list[WorkspaceEntry]
+
+class WorkspaceListRequest(TypedDict):
+    method: Literal["workspace/list"]
+    id: RequestId
+    params: WorkspaceListParams
+
+class WorkspaceReadParams(TypedDict):
+    threadId: NotRequired[str]
+    cwd: NotRequired[str]
+    path: str
+    offset: NotRequired[int]
+    limit: NotRequired[int]
+
+class WorkspaceReadResponse(TypedDict):
+    path: str
+    binary: bool
+    truncated: bool
+    content: str
+    size: int
+    mtime: float
+
+class WorkspaceReadRequest(TypedDict):
+    method: Literal["workspace/read"]
+    id: RequestId
+    params: WorkspaceReadParams
+
+class WorkspaceWriteParams(TypedDict):
+    threadId: NotRequired[str]
+    cwd: NotRequired[str]
+    path: str
+    content: str
+    expectedMtime: NotRequired[float]
+
+class WorkspaceWriteResponse(TypedDict):
+    path: str
+    size: int
+    mtime: float
+
+class WorkspaceWriteRequest(TypedDict):
+    method: Literal["workspace/write"]
+    id: RequestId
+    params: WorkspaceWriteParams
+
+class WorkspacePickDirectoryParams(TypedDict):
+    initial: NotRequired[str]
+
+class WorkspacePickDirectoryResponse(TypedDict):
+    path: str
+
+class WorkspacePickDirectoryRequest(TypedDict):
+    method: Literal["workspace/pickDirectory"]
+    id: RequestId
+    params: WorkspacePickDirectoryParams
+
+class WorkspacePickFilesParams(TypedDict):
+    initial: NotRequired[str]
+    multiple: NotRequired[bool]
+
+class WorkspacePickFilesResponse(TypedDict):
+    paths: list[str]
+
+class WorkspacePickFilesRequest(TypedDict):
+    method: Literal["workspace/pickFiles"]
+    id: RequestId
+    params: WorkspacePickFilesParams
+
+class WorkspaceImportParams(TypedDict):
+    threadId: NotRequired[str]
+    cwd: NotRequired[str]
+    dest: NotRequired[str]
+    files: list[JsonObject]
+
+class WorkspaceImportResponse(TypedDict):
+    root: str
+    written: list[JsonObject]
+
+class WorkspaceImportRequest(TypedDict):
+    method: Literal["workspace/import"]
+    id: RequestId
+    params: WorkspaceImportParams
+
+class WorkspaceImportFromDialogParams(TypedDict):
+    threadId: NotRequired[str]
+    cwd: NotRequired[str]
+    dest: NotRequired[str]
+    initial: NotRequired[str]
+
+class WorkspaceImportFromDialogResponse(TypedDict):
+    root: str
+    written: list[JsonObject]
+    cancelled: bool
+
+class WorkspaceImportFromDialogRequest(TypedDict):
+    method: Literal["workspace/importFromDialog"]
+    id: RequestId
+    params: WorkspaceImportFromDialogParams
 
 class ReviewStartParams(TypedDict):
     threadId: str
@@ -1731,6 +1852,13 @@ RpcRequest: TypeAlias = (
     ApprovalResolveRequest |
     GitDiffRequest |
     GitActionRequest |
+    WorkspaceListRequest |
+    WorkspaceReadRequest |
+    WorkspaceWriteRequest |
+    WorkspacePickDirectoryRequest |
+    WorkspacePickFilesRequest |
+    WorkspaceImportRequest |
+    WorkspaceImportFromDialogRequest |
     ReviewStartRequest |
     AgentSpawnRequest |
     AgentListRequest |
@@ -1830,6 +1958,13 @@ RPC_METHODS: tuple[RpcMethod, ...] = (
     "approval/resolve",
     "git/diff",
     "git/action",
+    "workspace/list",
+    "workspace/read",
+    "workspace/write",
+    "workspace/pickDirectory",
+    "workspace/pickFiles",
+    "workspace/import",
+    "workspace/importFromDialog",
     "review/start",
     "agent/spawn",
     "agent/list",
@@ -1900,6 +2035,13 @@ RPC_PARAM_REQUIRED: dict[str, frozenset[str]] = {
     "approval/resolve": frozenset(['decision', 'requestId', 'threadId']),
     "git/diff": frozenset(['threadId']),
     "git/action": frozenset(['action', 'threadId']),
+    "workspace/list": frozenset([]),
+    "workspace/read": frozenset(['path']),
+    "workspace/write": frozenset(['content', 'path']),
+    "workspace/pickDirectory": frozenset([]),
+    "workspace/pickFiles": frozenset([]),
+    "workspace/import": frozenset(['files']),
+    "workspace/importFromDialog": frozenset([]),
     "review/start": frozenset(['target', 'threadId']),
     "agent/spawn": frozenset(['task', 'threadId']),
     "agent/list": frozenset(['threadId']),
@@ -1970,6 +2112,13 @@ RPC_PARAM_ALLOWED: dict[str, frozenset[str]] = {
     "approval/resolve": frozenset(['comment', 'decision', 'requestId', 'scope', 'threadId']),
     "git/diff": frozenset(['maxBytes', 'threadId']),
     "git/action": frozenset(['action', 'confirmed', 'paths', 'threadId']),
+    "workspace/list": frozenset(['cwd', 'path', 'threadId']),
+    "workspace/read": frozenset(['cwd', 'limit', 'offset', 'path', 'threadId']),
+    "workspace/write": frozenset(['content', 'cwd', 'expectedMtime', 'path', 'threadId']),
+    "workspace/pickDirectory": frozenset(['initial']),
+    "workspace/pickFiles": frozenset(['initial', 'multiple']),
+    "workspace/import": frozenset(['cwd', 'dest', 'files', 'threadId']),
+    "workspace/importFromDialog": frozenset(['cwd', 'dest', 'initial', 'threadId']),
     "review/start": frozenset(['delivery', 'target', 'threadId']),
     "agent/spawn": frozenset(['role', 'task', 'threadId', 'worktree']),
     "agent/list": frozenset(['threadId']),
@@ -2045,6 +2194,13 @@ RPC_PARAM_TYPES: dict[str, dict[str, str]] = {
     'approval/resolve': {'threadId': 'string', 'requestId': 'string', 'decision': 'ApprovalDecision', 'comment?': 'string', 'scope?': 'ApprovalScope'},
     'git/diff': {'threadId': 'string', 'maxBytes?': 'integer'},
     'git/action': {'threadId': 'string', 'action': 'string', 'paths?': 'string[]', 'confirmed?': 'boolean'},
+    'workspace/list': {'threadId?': 'string', 'cwd?': 'string', 'path?': 'string'},
+    'workspace/read': {'threadId?': 'string', 'cwd?': 'string', 'path': 'string', 'offset?': 'integer', 'limit?': 'integer'},
+    'workspace/write': {'threadId?': 'string', 'cwd?': 'string', 'path': 'string', 'content': 'string', 'expectedMtime?': 'number'},
+    'workspace/pickDirectory': {'initial?': 'string'},
+    'workspace/pickFiles': {'initial?': 'string', 'multiple?': 'boolean'},
+    'workspace/import': {'threadId?': 'string', 'cwd?': 'string', 'dest?': 'string', 'files': 'JsonObject[]'},
+    'workspace/importFromDialog': {'threadId?': 'string', 'cwd?': 'string', 'dest?': 'string', 'initial?': 'string'},
     'review/start': {'threadId': 'string', 'target': 'ReviewTarget', 'delivery?': 'ReviewDelivery|null'},
     'agent/spawn': {'threadId': 'string', 'task': 'string', 'role?': 'string', 'worktree?': 'boolean|null'},
     'agent/list': {'threadId': 'string'},
@@ -2087,7 +2243,7 @@ RPC_PARAM_TYPES: dict[str, dict[str, str]] = {
     'config/batchWrite': {'cwd?': 'string', 'scope?': 'string', 'values': 'JsonObject'},
     'doctor': {'cwd?': 'string'},
 }
-RPC_RESULT_TYPES: dict[str, str] = {'initialize': 'InitializeResponse', 'thread/start': 'ThreadStartResponse', 'thread/resume': 'ThreadResumeResponse', 'thread/read': 'ThreadReadResponse', 'thread/list': 'ThreadListResponse', 'thread/status': 'ThreadStatusResponse', 'thread/fork': 'ThreadForkResponse', 'thread/name/set': 'ThreadNameSetResponse', 'thread/goal/set': 'ThreadGoalSetResponse', 'thread/goal/get': 'ThreadGoalGetResponse', 'thread/goal/clear': 'ThreadGoalClearResponse', 'thread/permissions/set': 'ThreadPermissionsSetResponse', 'thread/model/set': 'ThreadModelSetResponse', 'thread/archive': 'ThreadArchiveResponse', 'thread/unarchive': 'ThreadUnarchiveResponse', 'thread/delete': 'ThreadDeleteResponse', 'thread/compact/start': 'ThreadCompactStartResponse', 'thread/events/list': 'ThreadEventsListResponse', 'turn/start': 'TurnStartResponse', 'turn/read': 'TurnReadResponse', 'turn/list': 'TurnListResponse', 'turn/steer': 'TurnSteerResponse', 'turn/interrupt': 'TurnInterruptResponse', 'approval/list': 'ApprovalListResponse', 'approval/resolve': 'JsonObject', 'git/diff': 'GitDiffResponse', 'git/action': 'GitActionResponse', 'review/start': 'ReviewStartResponse', 'agent/spawn': 'AgentSpawnResponse', 'agent/list': 'AgentListResponse', 'agent/wait': 'JsonObject', 'agent/steer': 'AgentSteerResponse', 'agent/interrupt': 'AgentInterruptResponse', 'agent/close': 'AgentCloseResponse', 'skills/list': 'SkillsListResponse', 'skills/read': 'SkillsReadResponse', 'hooks/list': 'HooksListResponse', 'plugin/list': 'PluginListResponse', 'plugin/install': 'PluginInstallResponse', 'plugin/uninstall': 'PluginUninstallResponse', 'mcpServer/configure': 'McpServerConfigureResponse', 'mcpServer/remove': 'McpServerRemoveResponse', 'mcpServerStatus/list': 'McpServerStatusListResponse', 'mcpServer/tools/list': 'McpServerToolsListResponse', 'mcpServer/tool/call': 'McpServerToolCallResponse', 'mcpServer/resources/list': 'McpServerResourcesListResponse', 'mcpServer/resource/read': 'McpServerResourceReadResponse', 'mcpServer/prompts/list': 'McpServerPromptsListResponse', 'mcpServer/prompt/get': 'McpServerPromptGetResponse', 'client/command': 'ClientCommandResponse', 'client/command/list': 'ClientCommandListResponse', 'command/exec': 'CommandExecResponse', 'command/read': 'CommandReadResponse', 'command/write': 'CommandWriteResponse', 'command/resize': 'CommandResizeResponse', 'command/terminate': 'CommandTerminateResponse', 'command/list': 'CommandListResponse', 'automation/create': 'AutomationCreateResponse', 'automation/list': 'AutomationListResponse', 'automation/delete': 'AutomationDeleteResponse', 'browser/action': 'BrowserActionResponse', 'memory/read': 'MemoryReadResponse', 'memory/write': 'MemoryWriteResponse', 'memory/delete': 'MemoryDeleteResponse', 'config/read': 'ConfigReadResponse', 'config/value/write': 'ConfigValueWriteResponse', 'config/batchWrite': 'ConfigBatchWriteResponse', 'doctor': 'JsonObject'}
+RPC_RESULT_TYPES: dict[str, str] = {'initialize': 'InitializeResponse', 'thread/start': 'ThreadStartResponse', 'thread/resume': 'ThreadResumeResponse', 'thread/read': 'ThreadReadResponse', 'thread/list': 'ThreadListResponse', 'thread/status': 'ThreadStatusResponse', 'thread/fork': 'ThreadForkResponse', 'thread/name/set': 'ThreadNameSetResponse', 'thread/goal/set': 'ThreadGoalSetResponse', 'thread/goal/get': 'ThreadGoalGetResponse', 'thread/goal/clear': 'ThreadGoalClearResponse', 'thread/permissions/set': 'ThreadPermissionsSetResponse', 'thread/model/set': 'ThreadModelSetResponse', 'thread/archive': 'ThreadArchiveResponse', 'thread/unarchive': 'ThreadUnarchiveResponse', 'thread/delete': 'ThreadDeleteResponse', 'thread/compact/start': 'ThreadCompactStartResponse', 'thread/events/list': 'ThreadEventsListResponse', 'turn/start': 'TurnStartResponse', 'turn/read': 'TurnReadResponse', 'turn/list': 'TurnListResponse', 'turn/steer': 'TurnSteerResponse', 'turn/interrupt': 'TurnInterruptResponse', 'approval/list': 'ApprovalListResponse', 'approval/resolve': 'JsonObject', 'git/diff': 'GitDiffResponse', 'git/action': 'GitActionResponse', 'workspace/list': 'WorkspaceListResponse', 'workspace/read': 'WorkspaceReadResponse', 'workspace/write': 'WorkspaceWriteResponse', 'workspace/pickDirectory': 'WorkspacePickDirectoryResponse', 'workspace/pickFiles': 'WorkspacePickFilesResponse', 'workspace/import': 'WorkspaceImportResponse', 'workspace/importFromDialog': 'WorkspaceImportFromDialogResponse', 'review/start': 'ReviewStartResponse', 'agent/spawn': 'AgentSpawnResponse', 'agent/list': 'AgentListResponse', 'agent/wait': 'JsonObject', 'agent/steer': 'AgentSteerResponse', 'agent/interrupt': 'AgentInterruptResponse', 'agent/close': 'AgentCloseResponse', 'skills/list': 'SkillsListResponse', 'skills/read': 'SkillsReadResponse', 'hooks/list': 'HooksListResponse', 'plugin/list': 'PluginListResponse', 'plugin/install': 'PluginInstallResponse', 'plugin/uninstall': 'PluginUninstallResponse', 'mcpServer/configure': 'McpServerConfigureResponse', 'mcpServer/remove': 'McpServerRemoveResponse', 'mcpServerStatus/list': 'McpServerStatusListResponse', 'mcpServer/tools/list': 'McpServerToolsListResponse', 'mcpServer/tool/call': 'McpServerToolCallResponse', 'mcpServer/resources/list': 'McpServerResourcesListResponse', 'mcpServer/resource/read': 'McpServerResourceReadResponse', 'mcpServer/prompts/list': 'McpServerPromptsListResponse', 'mcpServer/prompt/get': 'McpServerPromptGetResponse', 'client/command': 'ClientCommandResponse', 'client/command/list': 'ClientCommandListResponse', 'command/exec': 'CommandExecResponse', 'command/read': 'CommandReadResponse', 'command/write': 'CommandWriteResponse', 'command/resize': 'CommandResizeResponse', 'command/terminate': 'CommandTerminateResponse', 'command/list': 'CommandListResponse', 'automation/create': 'AutomationCreateResponse', 'automation/list': 'AutomationListResponse', 'automation/delete': 'AutomationDeleteResponse', 'browser/action': 'BrowserActionResponse', 'memory/read': 'MemoryReadResponse', 'memory/write': 'MemoryWriteResponse', 'memory/delete': 'MemoryDeleteResponse', 'config/read': 'ConfigReadResponse', 'config/value/write': 'ConfigValueWriteResponse', 'config/batchWrite': 'ConfigBatchWriteResponse', 'doctor': 'JsonObject'}
 
 def _matches_protocol_type(value: object, expected: str) -> bool:
     if '|' in expected:

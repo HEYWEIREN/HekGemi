@@ -26,12 +26,41 @@ export const initialState: WorkbenchState = {
   error: "",
 };
 
+function taskPreview(value: unknown, fallback = "Untitled task"): string {
+  if (typeof value === "string" && value.trim()) return value;
+  if (Array.isArray(value)) {
+    const parts = value
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object" && "text" in item && typeof (item as { text: unknown }).text === "string") {
+          return (item as { text: string }).text;
+        }
+        return "";
+      })
+      .filter(Boolean);
+    if (parts.length) return parts.join("\n");
+  }
+  if (value && typeof value === "object" && "text" in value && typeof (value as { text: unknown }).text === "string") {
+    const text = (value as { text: string }).text;
+    if (text.trim()) return text;
+  }
+  return fallback;
+}
+
+function normalizeRun(run: RunSummary): RunSummary {
+  return {
+    ...run,
+    task: asDisplayString(run.task) || taskPreview(run.task),
+    error: asDisplayString(run.error),
+  };
+}
+
 export function reducer(state: WorkbenchState, action: StateAction): WorkbenchState {
   if (action.type === "clear") return initialState;
   if (action.type === "connection") return { ...state, connected: action.connected };
   if (action.type === "error") return { ...state, error: action.error };
   if (action.type === "select") {
-    return { ...initialState, run: action.run, messages: action.messages };
+    return { ...initialState, run: normalizeRun(action.run), messages: action.messages };
   }
 
   const { event } = action;
@@ -53,17 +82,24 @@ export function reducer(state: WorkbenchState, action: StateAction): WorkbenchSt
   if (event.type !== "snapshot" && event.seq <= state.lastSequence) return state;
   if (event.type === "snapshot") {
     const data = event.data as { run: RunSummary; messages: AgentMessage[] };
+    const messages = (data.messages || []).map((item) => {
+      const message = item.message || (item as unknown as RawMessage);
+      return {
+        message,
+        content: asDisplayString(item.content) || contentText(message),
+      };
+    });
     return {
       ...state,
-      run: data.run,
-      messages: data.messages,
+      run: normalizeRun(data.run),
+      messages,
       lastSequence: event.seq,
       pendingEvents: {},
       error: "",
     };
   }
   if (event.type === "status" || event.type === "done") {
-    return { ...state, run: event.data as RunSummary, lastSequence: event.seq };
+    return { ...state, run: normalizeRun(event.data as RunSummary), lastSequence: event.seq };
   }
   if (event.type === "approval_required") {
     return {
@@ -73,9 +109,17 @@ export function reducer(state: WorkbenchState, action: StateAction): WorkbenchSt
     };
   }
   if (event.type === "message") {
+    const payload = event.data as AgentMessage;
+    const message = payload.message || (payload as unknown as RawMessage);
     return {
       ...state,
-      messages: [...state.messages, event.data as AgentMessage],
+      messages: [
+        ...state.messages,
+        {
+          message,
+          content: asDisplayString(payload.content) || contentText(message),
+        },
+      ],
       lastSequence: event.seq,
     };
   }
@@ -184,32 +228,65 @@ export function reducer(state: WorkbenchState, action: StateAction): WorkbenchSt
 }
 
 function canonicalMessage(message: RawMessage): AgentMessage {
-  const role = message.role || (message.type === "assistant_message" ? "assistant" : message.type === "user_message" ? "user" : message.type);
-  const content = String(message.content || message.summary || message.output || "");
+  const type = String(message.type || "");
+  const role =
+    message.role ||
+    (type === "assistant_message" || type === "agentMessage"
+      ? "assistant"
+      : type === "user_message" || type === "userMessage"
+        ? "user"
+        : type === "reasoning" || type === "reasoning_message"
+          ? "reasoning"
+          : type === "commandExecution"
+            ? "commandExecution"
+            : type === "fileChange" || type === "file_change"
+              ? "fileChange"
+              : type || "unknown");
+  const content = contentText({ ...message, content: message.content ?? message.summary ?? message.output ?? "" });
   return { message: { ...message, role }, content };
 }
 
-export function contentText(message: RawMessage): string {
-  if (typeof message.content === "string") return message.content;
-  if (Array.isArray(message.content)) {
-    return message.content
-      .map((item) => {
-        if (typeof item === "string") return item;
-        if (item && typeof item === "object" && "text" in item) return String(item.text);
-        return "";
-      })
-      .join("\n");
+export function asDisplayString(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => asDisplayString(item)).filter(Boolean).join("\n");
   }
+  if (typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    if (typeof obj.text === "string") return obj.text;
+    if (typeof obj.content === "string") return obj.content;
+    if (Array.isArray(obj.content)) return asDisplayString(obj.content);
+    if (typeof obj.summary === "string") return obj.summary;
+    if (typeof obj.output === "string") return obj.output;
+    return "";
+  }
+  return "";
+}
+
+export function contentText(message: RawMessage): string {
+  const direct = asDisplayString(message.content);
+  if (direct) return direct;
+  const text = asDisplayString(message.text);
+  if (text) return text;
+  const summary = asDisplayString(message.summary);
+  if (summary) return summary;
   if (Array.isArray(message.output)) {
     return message.output
       .flatMap((item) => {
         if (!item || typeof item !== "object" || !("content" in item) || !Array.isArray(item.content)) return [];
-        return item.content.map((content: unknown) =>
-          content && typeof content === "object" && "text" in content ? String(content.text) : "",
-        );
+        return item.content.map((content: unknown) => asDisplayString(content));
       })
+      .filter(Boolean)
       .join("\n");
   }
+  const output = asDisplayString(message.output);
+  if (output) return output;
+  const aggregated = asDisplayString(message.aggregatedOutput);
+  if (aggregated) return aggregated;
+  const command = asDisplayString(message.command);
+  if (command) return command;
   return "";
 }
 
@@ -217,25 +294,47 @@ export function trajectoryMessages(trajectory: Record<string, unknown>): AgentMe
   const items = Array.isArray(trajectory.items) ? (trajectory.items as RawMessage[]) : [];
   const messages = Array.isArray(trajectory.messages)
     ? (trajectory.messages as RawMessage[])
-    : items.map((item) => ({
-        ...item,
-        role: item.type === "assistant_message" ? "assistant" : item.type === "user_message" ? "user" : item.type,
-      }));
-  return messages.map((message) => ({ message, content: contentText(message) }));
+    : items.map((item) => {
+        const type = String(item.type || "");
+        const role =
+          type === "assistant_message" || type === "agentMessage"
+            ? "assistant"
+            : type === "user_message" || type === "userMessage"
+              ? "user"
+              : type === "commandExecution"
+                ? "commandExecution"
+                : type === "reasoning"
+                  ? "reasoning"
+                  : type === "fileChange"
+                    ? "fileChange"
+                    : type;
+        return { ...item, role, content: item.content ?? item.text ?? item.summary ?? item.aggregatedOutput };
+      });
+  return messages.map((message) => {
+    const normalized = { ...message, content: message.content ?? message.text ?? message.summary ?? message.aggregatedOutput };
+    return { message: normalized, content: contentText(normalized) };
+  });
 }
 
 export type Step = { index: number; messages: AgentMessage[] };
 
 export function groupSteps(messages: AgentMessage[]): Step[] {
-  const firstAssistant = messages.findIndex(({ message }) => (message.role || message.type) === "assistant");
-  const visible = (firstAssistant >= 0 ? messages.slice(firstAssistant) : messages).filter(
-    ({ message }) => message.role !== "system",
-  );
+  const isUser = (role: unknown) => role === "user" || role === "user_message" || role === "userMessage";
+  const isAssistant = (role: unknown) =>
+    role === "assistant" || role === "assistant_message" || role === "agentMessage";
+  const visible = messages.filter(({ message }) => {
+    const role = message.role || message.type;
+    return role !== "system";
+  });
+  if (!visible.length) return [];
+
   const steps: Step[] = [];
   let current: AgentMessage[] = [];
   for (const message of visible) {
     const role = message.message.role || message.message.type;
-    if (role === "assistant" && current.length) {
+    // Start a new step on each assistant reply after content already exists,
+    // but keep the leading user prompt in step 1.
+    if (isAssistant(role) && current.length && !current.every((item) => isUser(item.message.role || item.message.type))) {
       steps.push({ index: steps.length + 1, messages: current });
       current = [message];
     } else {

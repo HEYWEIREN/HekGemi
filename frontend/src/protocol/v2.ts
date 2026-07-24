@@ -1,7 +1,7 @@
 // Generated from protocol/v2.json. Do not edit.
 export const PROTOCOL_VERSION = "2.0" as const;
 export type RequestId = number | string;
-export type RpcMethod = "initialize" | "thread/start" | "thread/resume" | "thread/read" | "thread/list" | "thread/status" | "thread/fork" | "thread/name/set" | "thread/goal/set" | "thread/goal/get" | "thread/goal/clear" | "thread/permissions/set" | "thread/model/set" | "thread/archive" | "thread/unarchive" | "thread/delete" | "thread/compact/start" | "thread/events/list" | "turn/start" | "turn/read" | "turn/list" | "turn/steer" | "turn/interrupt" | "approval/list" | "approval/resolve" | "git/diff" | "git/action" | "review/start" | "agent/spawn" | "agent/list" | "agent/wait" | "agent/steer" | "agent/interrupt" | "agent/close" | "skills/list" | "skills/read" | "hooks/list" | "plugin/list" | "plugin/install" | "plugin/uninstall" | "mcpServer/configure" | "mcpServer/remove" | "mcpServerStatus/list" | "mcpServer/tools/list" | "mcpServer/tool/call" | "mcpServer/resources/list" | "mcpServer/resource/read" | "mcpServer/prompts/list" | "mcpServer/prompt/get" | "client/command" | "client/command/list" | "command/exec" | "command/read" | "command/write" | "command/resize" | "command/terminate" | "command/list" | "automation/create" | "automation/list" | "automation/delete" | "browser/action" | "memory/read" | "memory/write" | "memory/delete" | "config/read" | "config/value/write" | "config/batchWrite" | "doctor";
+export type RpcMethod = "initialize" | "thread/start" | "thread/resume" | "thread/read" | "thread/list" | "thread/status" | "thread/fork" | "thread/name/set" | "thread/goal/set" | "thread/goal/get" | "thread/goal/clear" | "thread/permissions/set" | "thread/model/set" | "thread/archive" | "thread/unarchive" | "thread/delete" | "thread/compact/start" | "thread/events/list" | "turn/start" | "turn/read" | "turn/list" | "turn/steer" | "turn/interrupt" | "approval/list" | "approval/resolve" | "git/diff" | "git/action" | "workspace/list" | "workspace/read" | "workspace/write" | "workspace/pickDirectory" | "workspace/pickFiles" | "workspace/import" | "workspace/importFromDialog" | "review/start" | "agent/spawn" | "agent/list" | "agent/wait" | "agent/steer" | "agent/interrupt" | "agent/close" | "skills/list" | "skills/read" | "hooks/list" | "plugin/list" | "plugin/install" | "plugin/uninstall" | "mcpServer/configure" | "mcpServer/remove" | "mcpServerStatus/list" | "mcpServer/tools/list" | "mcpServer/tool/call" | "mcpServer/resources/list" | "mcpServer/resource/read" | "mcpServer/prompts/list" | "mcpServer/prompt/get" | "client/command" | "client/command/list" | "command/exec" | "command/read" | "command/write" | "command/resize" | "command/terminate" | "command/list" | "automation/create" | "automation/list" | "automation/delete" | "browser/action" | "memory/read" | "memory/write" | "memory/delete" | "config/read" | "config/value/write" | "config/batchWrite" | "doctor";
 export type ClientNotificationMethod = "initialized";
 export type ServerNotificationMethod = "error" | "thread/started" | "thread/name/updated" | "thread/goal/updated" | "thread/goal/cleared" | "thread/model/updated" | "thread/permissions/updated" | "thread/archived" | "thread/unarchived" | "turn/started" | "turn/completed" | "item/started" | "item/completed" | "item/agentMessage/delta" | "item/reasoning/textDelta" | "item/reasoning/summaryTextDelta" | "item/commandExecution/outputDelta" | "thread/compacted" | "agent/spawned";
 export type ServerRequestMethod = "item/commandExecution/requestApproval" | "item/fileChange/requestApproval";
@@ -246,6 +246,14 @@ export type CodexThreadGoal = {
   timeUsedSeconds: number;
   createdAt: number;
   updatedAt: number;
+};
+
+export type WorkspaceEntry = {
+  name: string;
+  path: string;
+  type: string;
+  size: number;
+  mtime: number;
 };
 
 export type InitializeParams = {
@@ -527,6 +535,7 @@ export type GitDiffResponse = {
   files: Array<DiffFile>;
   dirty: boolean;
   truncated: boolean;
+  source?: string;
 };
 
 export type GitActionParams = {
@@ -539,6 +548,91 @@ export type GitActionParams = {
 export type GitActionResponse = {
   output: string;
   returncode: number;
+};
+
+export type WorkspaceListParams = {
+  threadId?: string;
+  cwd?: string;
+  path?: string;
+};
+
+export type WorkspaceListResponse = {
+  root: string;
+  path: string;
+  entries: Array<WorkspaceEntry>;
+};
+
+export type WorkspaceReadParams = {
+  threadId?: string;
+  cwd?: string;
+  path: string;
+  offset?: number;
+  limit?: number;
+};
+
+export type WorkspaceReadResponse = {
+  path: string;
+  binary: boolean;
+  truncated: boolean;
+  content: string;
+  size: number;
+  mtime: number;
+};
+
+export type WorkspaceWriteParams = {
+  threadId?: string;
+  cwd?: string;
+  path: string;
+  content: string;
+  expectedMtime?: number;
+};
+
+export type WorkspaceWriteResponse = {
+  path: string;
+  size: number;
+  mtime: number;
+};
+
+export type WorkspacePickDirectoryParams = {
+  initial?: string;
+};
+
+export type WorkspacePickDirectoryResponse = {
+  path: string;
+};
+
+export type WorkspacePickFilesParams = {
+  initial?: string;
+  multiple?: boolean;
+};
+
+export type WorkspacePickFilesResponse = {
+  paths: Array<string>;
+};
+
+export type WorkspaceImportParams = {
+  threadId?: string;
+  cwd?: string;
+  dest?: string;
+  files: Array<JsonObject>;
+};
+
+export type WorkspaceImportResponse = {
+  root: string;
+  written: Array<JsonObject>;
+};
+
+export type WorkspaceImportFromDialogParams = {
+  threadId?: string;
+  cwd?: string;
+  dest?: string;
+  initial?: string;
+};
+
+export type WorkspaceImportFromDialogResponse = {
+  root: string;
+  written: Array<JsonObject>;
+  cancelled: boolean;
 };
 
 export type ReviewStartParams = {
@@ -1079,6 +1173,13 @@ export interface RpcSchema {
   "approval/resolve": { params: ApprovalResolveParams; result: ApprovalResolveResponse };
   "git/diff": { params: GitDiffParams; result: GitDiffResponse };
   "git/action": { params: GitActionParams; result: GitActionResponse };
+  "workspace/list": { params: WorkspaceListParams; result: WorkspaceListResponse };
+  "workspace/read": { params: WorkspaceReadParams; result: WorkspaceReadResponse };
+  "workspace/write": { params: WorkspaceWriteParams; result: WorkspaceWriteResponse };
+  "workspace/pickDirectory": { params: WorkspacePickDirectoryParams; result: WorkspacePickDirectoryResponse };
+  "workspace/pickFiles": { params: WorkspacePickFilesParams; result: WorkspacePickFilesResponse };
+  "workspace/import": { params: WorkspaceImportParams; result: WorkspaceImportResponse };
+  "workspace/importFromDialog": { params: WorkspaceImportFromDialogParams; result: WorkspaceImportFromDialogResponse };
   "review/start": { params: ReviewStartParams; result: ReviewStartResponse };
   "agent/spawn": { params: AgentSpawnParams; result: AgentSpawnResponse };
   "agent/list": { params: AgentListParams; result: AgentListResponse };

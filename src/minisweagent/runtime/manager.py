@@ -411,8 +411,15 @@ class ThreadManager:
             raise ValueError("danger-full-access requires explicit confirmation")
         if close := getattr(self.executor, "close", None):
             close(thread_id)
-        thread = self.store.update_thread(thread_id, permission_profile=profile)
-        self.store.append_event("thread/permissions/updated", thread_id, {"permissionProfile": profile})
+        approval_policy = "never" if profile == "danger-full-access" else "on-request"
+        thread = self.store.update_thread(
+            thread_id, permission_profile=profile, approval_policy=approval_policy
+        )
+        self.store.append_event(
+            "thread/permissions/updated",
+            thread_id,
+            {"permissionProfile": profile, "approvalPolicy": approval_policy},
+        )
         return thread
 
     def set_model(self, thread_id: str, model: str) -> Thread:
@@ -703,7 +710,14 @@ class ThreadManager:
             raise ValueError("Unknown Git action")
         if action in {"commit", "push", "revert"} and not confirmed:
             raise ValueError(f"{action} requires explicit confirmation")
-        result = subprocess.run(commands[action], cwd=thread.cwd, text=True, capture_output=True)
+        result = subprocess.run(
+            commands[action],
+            cwd=thread.cwd,
+            text=True,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         self.store.append_event(
             "git/action", thread_id, {"action": action, "paths": paths, "returncode": result.returncode}
         )

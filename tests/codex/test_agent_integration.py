@@ -452,3 +452,56 @@ def test_manual_compaction_uses_model_summary(tmp_path: Path) -> None:
     compaction = next(event for event in agent.session.events() if event.type == "compaction")
     assert compaction.data["trigger"] == "manual"
     assert compaction.data["implementation"] == "model_summary"
+
+
+def test_compaction_falls_back_when_model_summary_empty(tmp_path: Path) -> None:
+    agent = CodexAgent(
+        DeterministicResponseAPIToolcallModel(
+            outputs=[agent_message_response("compaction", "")],
+            cost_per_call=0,
+        ),
+        LocalEnvironment(cwd=str(tmp_path)),
+        workspace_root=tmp_path,
+        system_template="rules",
+        instance_template="{{ task }}",
+        session_path=tmp_path / "empty-compact-session.jsonl",
+        cost_limit=0,
+    )
+    agent.messages.append(agent.model.format_message(role="user", content="start the project on port 8001"))
+    summary, _usage = agent.compact_with_model()
+    assert "Local compaction fallback" in summary
+    assert "start the project on port 8001" in summary
+    compaction = next(event for event in agent.session.events() if event.type == "compaction")
+    assert compaction.data["implementation"] == "local_fallback"
+
+
+def test_auto_compaction_empty_summary_does_not_fail_turn(tmp_path: Path) -> None:
+    (tmp_path / "answer.txt").write_text("ok", encoding="utf-8")
+    outputs = [
+        {
+            "object": "response",
+            "output": [{"type": "function_call", "call_id": "r", "name": "read_file"}],
+            "extra": {
+                "actions": [
+                    {"tool_name": "read_file", "arguments": {"path": "answer.txt"}, "tool_call_id": "r"}
+                ],
+                "cost": 0,
+            },
+        },
+        agent_message_response("compaction", ""),
+        agent_message_response("final", "started"),
+    ]
+    agent = CodexAgent(
+        DeterministicResponseAPIToolcallModel(outputs=outputs, cost_per_call=0),
+        LocalEnvironment(cwd=str(tmp_path)),
+        workspace_root=tmp_path,
+        system_template="rules",
+        instance_template="{{ task }}",
+        session_path=tmp_path / "auto-empty-compact.jsonl",
+        auto_compact_token_limit=1,
+        compact_keep_tokens=1,
+        cost_limit=0,
+    )
+    result = agent.run_turn("launch " + ("context " * 1_000))
+    assert result.status == "completed"
+    assert result.submission == "started"

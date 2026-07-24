@@ -12,6 +12,7 @@ from typing import Any
 
 from minisweagent.codex_input import UserInputValue, normalize_user_input
 from minisweagent.runtime.types import Event, Thread, ThreadStatus, Turn, TurnKind, TurnStatus, new_id
+from minisweagent.workspace_fs import repair_path_encoding
 
 
 class ThreadStore:
@@ -185,7 +186,7 @@ class ThreadStore:
         parent_thread_id: str | None = None,
         forked_from_id: str | None = None,
     ) -> Thread:
-        cwd = cwd.expanduser().resolve()
+        cwd = Path(repair_path_encoding(str(cwd))).expanduser().resolve()
         if not cwd.is_dir():
             raise ValueError(f"Working directory does not exist: {cwd}")
         thread = Thread(
@@ -246,34 +247,35 @@ class ThreadStore:
         return self.get_thread(thread.id)
 
     def get_thread(self, thread_id: str) -> Thread:
-        row = self.db.execute("SELECT * FROM threads WHERE id = ?", (thread_id,)).fetchone()
-        if row is None:
-            raise KeyError(thread_id)
-        return Thread(
-            id=row["id"],
-            cwd=row["cwd"],
-            status=ThreadStatus(row["status"]),
-            name=row["name"],
-            goal=row["goal"],
-            model=row["model"],
-            permission_profile=row["permission_profile"],
-            approval_policy=row["approval_policy"],
-            network_access=bool(row["network_access"]),
-            reasoning_effort=row["reasoning_effort"],
-            reasoning_summary=row["reasoning_summary"],
-            service_tier=row["service_tier"],
-            personality=row["personality"],
-            collaboration_mode=row["collaboration_mode"],
-            developer_instructions=row["developer_instructions"],
-            additional_context=json.loads(row["additional_context"]),
-            git_info=json.loads(row["git_info"]),
-            parent_thread_id=row["parent_thread_id"],
-            forked_from_id=row["forked_from_id"],
-            archived=bool(row["archived"]),
-            created_at=row["created_at"],
-            updated_at=row["updated_at"],
-            last_seq=row["last_seq"],
-        )
+        with self._lock:
+            row = self.db.execute("SELECT * FROM threads WHERE id = ?", (thread_id,)).fetchone()
+            if row is None:
+                raise KeyError(thread_id)
+            return Thread(
+                id=row["id"],
+                cwd=row["cwd"],
+                status=ThreadStatus(row["status"]),
+                name=row["name"],
+                goal=row["goal"],
+                model=row["model"],
+                permission_profile=row["permission_profile"],
+                approval_policy=row["approval_policy"],
+                network_access=bool(row["network_access"]),
+                reasoning_effort=row["reasoning_effort"],
+                reasoning_summary=row["reasoning_summary"],
+                service_tier=row["service_tier"],
+                personality=row["personality"],
+                collaboration_mode=row["collaboration_mode"],
+                developer_instructions=row["developer_instructions"],
+                additional_context=json.loads(row["additional_context"]),
+                git_info=json.loads(row["git_info"]),
+                parent_thread_id=row["parent_thread_id"],
+                forked_from_id=row["forked_from_id"],
+                archived=bool(row["archived"]),
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+                last_seq=row["last_seq"],
+            )
 
     def list_threads(self, *, archived: bool | None = False, search: str = "") -> list[Thread]:
         query = "SELECT id FROM threads WHERE 1 = 1"
@@ -285,7 +287,9 @@ class ThreadStore:
             query += " AND (name LIKE ? OR cwd LIKE ? OR goal LIKE ?)"
             arguments.extend([f"%{search}%"] * 3)
         query += " ORDER BY updated_at DESC"
-        return [self.get_thread(row["id"]) for row in self.db.execute(query, arguments)]
+        with self._lock:
+            rows = list(self.db.execute(query, arguments))
+            return [self.get_thread(row["id"]) for row in rows]
 
     def turn_context(self, thread_id: str) -> dict[str, Any]:
         thread = self.get_thread(thread_id)
@@ -385,18 +389,19 @@ class ThreadStore:
             query += " AND turn_id = ?"
             arguments.append(turn_id)
         query += " ORDER BY seq"
-        return [
-            Event(
-                row["id"],
-                row["thread_id"],
-                row["seq"],
-                row["type"],
-                row["timestamp"],
-                json.loads(row["data"]),
-                row["turn_id"],
-            )
-            for row in self.db.execute(query, arguments)
-        ]
+        with self._lock:
+            return [
+                Event(
+                    row["id"],
+                    row["thread_id"],
+                    row["seq"],
+                    row["type"],
+                    row["timestamp"],
+                    json.loads(row["data"]),
+                    row["turn_id"],
+                )
+                for row in self.db.execute(query, arguments)
+            ]
 
     def start_turn(
         self,
@@ -459,27 +464,29 @@ class ThreadStore:
         return turn
 
     def get_turn(self, turn_id: str) -> Turn:
-        row = self.db.execute("SELECT * FROM turns WHERE id = ?", (turn_id,)).fetchone()
-        if row is None:
-            raise KeyError(turn_id)
-        return Turn(
-            id=row["id"],
-            thread_id=row["thread_id"],
-            kind=TurnKind(row["kind"]),
-            context=json.loads(row["context"]),
-            status=TurnStatus(row["status"]),
-            started_at=row["started_at"],
-            ended_at=row["ended_at"],
-            usage=json.loads(row["usage"]),
-            error=row["error"],
-            final_output=row["final_output"],
-        )
+        with self._lock:
+            row = self.db.execute("SELECT * FROM turns WHERE id = ?", (turn_id,)).fetchone()
+            if row is None:
+                raise KeyError(turn_id)
+            return Turn(
+                id=row["id"],
+                thread_id=row["thread_id"],
+                kind=TurnKind(row["kind"]),
+                context=json.loads(row["context"]),
+                status=TurnStatus(row["status"]),
+                started_at=row["started_at"],
+                ended_at=row["ended_at"],
+                usage=json.loads(row["usage"]),
+                error=row["error"],
+                final_output=row["final_output"],
+            )
 
     def turns(self, thread_id: str) -> list[Turn]:
-        return [
-            self.get_turn(row["id"])
-            for row in self.db.execute("SELECT id FROM turns WHERE thread_id = ? ORDER BY started_at", (thread_id,))
-        ]
+        with self._lock:
+            rows = list(
+                self.db.execute("SELECT id FROM turns WHERE thread_id = ? ORDER BY started_at", (thread_id,))
+            )
+            return [self.get_turn(row["id"]) for row in rows]
 
     def finish_turn(
         self,
@@ -529,15 +536,17 @@ class ThreadStore:
         return self.get_turn(turn_id)
 
     def active_turn(self, thread_id: str) -> Turn | None:
-        row = self.db.execute(
-            "SELECT id FROM turns WHERE thread_id = ? AND status = ? ORDER BY started_at DESC LIMIT 1",
-            (thread_id, TurnStatus.RUNNING.value),
-        ).fetchone()
-        return self.get_turn(row["id"]) if row else None
+        with self._lock:
+            row = self.db.execute(
+                "SELECT id FROM turns WHERE thread_id = ? AND status = ? ORDER BY started_at DESC LIMIT 1",
+                (thread_id, TurnStatus.RUNNING.value),
+            ).fetchone()
+            return self.get_turn(row["id"]) if row else None
 
     def recover_interrupted(self) -> list[Turn]:
         recovered = []
-        rows = list(self.db.execute("SELECT id FROM turns WHERE status = ?", (TurnStatus.RUNNING.value,)))
+        with self._lock:
+            rows = list(self.db.execute("SELECT id FROM turns WHERE status = ?", (TurnStatus.RUNNING.value,)))
         for row in rows:
             turn = self.get_turn(row["id"])
             open_calls: dict[str, dict[str, Any]] = {}
@@ -603,28 +612,29 @@ class ThreadStore:
             forked_from_id=thread_id,
         )
         copied_turn_ids = {}
-        for turn in turns:
-            if turn.id not in allowed_turn_ids:
-                continue
-            copied_turn_ids[turn.id] = new_id()
-            self.db.execute(
-                """INSERT INTO turns
-                (id, thread_id, kind, context, status, started_at, ended_at, usage, error, final_output)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    copied_turn_ids[turn.id],
-                    fork.id,
-                    turn.kind.value,
-                    json.dumps(turn.context),
-                    turn.status.value,
-                    turn.started_at,
-                    turn.ended_at,
-                    json.dumps(turn.usage),
-                    turn.error,
-                    turn.final_output,
-                ),
-            )
-        self.db.commit()
+        with self._lock:
+            for turn in turns:
+                if turn.id not in allowed_turn_ids:
+                    continue
+                copied_turn_ids[turn.id] = new_id()
+                self.db.execute(
+                    """INSERT INTO turns
+                    (id, thread_id, kind, context, status, started_at, ended_at, usage, error, final_output)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        copied_turn_ids[turn.id],
+                        fork.id,
+                        turn.kind.value,
+                        json.dumps(turn.context),
+                        turn.status.value,
+                        turn.started_at,
+                        turn.ended_at,
+                        json.dumps(turn.usage),
+                        turn.error,
+                        turn.final_output,
+                    ),
+                )
+            self.db.commit()
         for event in self.events(thread_id):
             copy_event = (
                 event.type.startswith("item/") and event.type != "item/model_response"
@@ -662,11 +672,12 @@ class ThreadStore:
             (self.rollouts / f"{thread_id}.jsonl").unlink(missing_ok=True)
 
     def integrity(self) -> dict[str, Any]:
-        result = self.db.execute("PRAGMA integrity_check").fetchone()[0]
-        return {
-            "database": result,
-            "schemaVersion": self.schema_version,
-            "threads": self.db.execute("SELECT COUNT(*) FROM threads").fetchone()[0],
-            "turns": self.db.execute("SELECT COUNT(*) FROM turns").fetchone()[0],
-            "events": self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0],
-        }
+        with self._lock:
+            result = self.db.execute("PRAGMA integrity_check").fetchone()[0]
+            return {
+                "database": result,
+                "schemaVersion": self.schema_version,
+                "threads": self.db.execute("SELECT COUNT(*) FROM threads").fetchone()[0],
+                "turns": self.db.execute("SELECT COUNT(*) FROM turns").fetchone()[0],
+                "events": self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0],
+            }

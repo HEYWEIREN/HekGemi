@@ -25,9 +25,9 @@ test("approval panel exposes commands and both decisions", () => {
 
   expect(screen.getByText("pytest -q")).toBeInTheDocument();
   expect(screen.getByRole("region")).toHaveAttribute("id", "approval-panel");
-  fireEvent.click(screen.getByRole("button", { name: "Approve execution" }));
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   fireEvent.change(screen.getByPlaceholderText("Tell the agent what to change…"), { target: { value: "run a smaller test" } });
-  fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
 
   expect(approve).toHaveBeenCalledOnce();
   expect(reject).toHaveBeenCalledWith("run a smaller test");

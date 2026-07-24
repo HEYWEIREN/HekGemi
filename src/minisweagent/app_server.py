@@ -37,6 +37,19 @@ from minisweagent.runtime.types import Event, new_id
 from minisweagent.runtime.wire import event_to_notifications, item_to_codex, thread_to_codex, turn_to_codex
 from minisweagent.telemetry import span
 from minisweagent.terminal import TerminalManager
+from minisweagent.workspace_fs import (
+    filesystem_diff,
+    import_files_into_workspace,
+    import_local_paths,
+    list_workspace,
+    pick_directory,
+    pick_files,
+    read_workspace,
+    repair_path_encoding,
+    resolve_workspace_root,
+    snapshot_workspace,
+    write_workspace,
+)
 
 
 class RpcError(Exception):
@@ -92,6 +105,8 @@ class AppServer:
         self.browser = BrowserHost()
         self.memory = MemoryStore(manager.store.root)
         self._terminal_items: dict[str, dict[str, Any]] = {}
+        self._workspace_baselines: dict[str, dict[str, Any]] = {}
+        self._accepted_change_paths: dict[str, set[str]] = {}
         self._notification_sinks: list[Callable[[dict[str, Any]], None]] = []
         self._sink_lock = threading.Lock()
         self._default_connection = AppServerConnection(self, enforce_handshake=False)
@@ -133,6 +148,9 @@ class AppServer:
         return unsubscribe
 
     def _notify(self, event: Event) -> None:
+        if event.type == "turn/started":
+            self._accepted_change_paths[event.thread_id] = set()
+            self._capture_workspace_baseline(event.thread_id)
         if event.type == "approval/required":
             self._send_approval_request(event)
             return
@@ -147,6 +165,220 @@ class AppServer:
                     with self._sink_lock:
                         if sink in self._notification_sinks:
                             self._notification_sinks.remove(sink)
+
+    def _capture_workspace_baseline(self, thread_id: str) -> None:
+        try:
+            thread = self.manager.store.get_thread(thread_id)
+            root = resolve_workspace_root(thread_cwd=thread.cwd, cwd=thread.cwd)
+            self._workspace_baselines[thread_id] = snapshot_workspace(root)
+        except (KeyError, OSError, ValueError):
+            return
+
+    def _workspace_diff(self, thread_id: str, *, max_bytes: int = 2_000_000) -> dict[str, Any]:
+        thread = self.manager.store.get_thread(thread_id)
+        cwd = Path(repair_path_encoding(thread.cwd)).expanduser()
+        accepted = self._accepted_change_paths.setdefault(thread_id, set())
+        status = subprocess.run(
+            ["git", "status", "--short"], cwd=cwd, text=True, capture_output=True
+        )
+        if status.returncode == 0:
+            diff = subprocess.run(
+                ["git", "diff", "HEAD", "--no-ext-diff", "--no-color"],
+                cwd=cwd,
+                text=True,
+                capture_output=True,
+            ).stdout
+            files = [
+                {"status": line[:2].strip(), "path": line[3:]}
+                for line in status.stdout.splitlines()
+                if len(line) >= 4 and line[3:] not in accepted
+            ]
+            untracked = [item["path"] for item in files if item["status"] == "??"]
+            untracked_patch, untracked_truncated = self._untracked_patch(
+                cwd, untracked, max(0, max_bytes - len(diff))
+            )
+            patch = diff + untracked_patch
+            return {
+                "available": True,
+                "patch": patch[:max_bytes],
+                "files": files,
+                "dirty": bool(files),
+                "truncated": len(patch) > max_bytes or untracked_truncated,
+                "source": "git",
+            }
+
+        baseline = self._workspace_baselines.get(thread_id)
+        since = None
+        turns = self.manager.store.turns(thread_id)
+        if turns:
+            since = float(turns[-1].started_at)
+        try:
+            root = resolve_workspace_root(thread_cwd=thread.cwd, cwd=thread.cwd)
+        except (OSError, ValueError):
+            return {
+                "available": False,
+                "patch": "",
+                "files": [],
+                "dirty": False,
+                "truncated": False,
+                "source": "filesystem",
+            }
+
+        if baseline is None:
+            current = snapshot_workspace(root)
+            if since is not None:
+                seeded_files: dict[str, Any] = {}
+                for path, meta in (current.get("files") or {}).items():
+                    if float(meta.get("mtime") or 0) + 0.001 < since:
+                        seeded_files[path] = meta
+                    else:
+                        seeded_files[path] = {"size": 0, "mtime": since, "content": ""}
+                baseline = {"root": str(root), "capturedAt": since, "files": seeded_files}
+            else:
+                baseline = current
+            self._workspace_baselines[thread_id] = baseline
+
+        try:
+            result = filesystem_diff(root, baseline, max_bytes=max_bytes, since_mtime=since)
+            files = [item for item in list(result.get("files") or []) if item.get("path") not in accepted]
+            return {
+                "available": bool(result.get("available")),
+                "patch": str(result.get("patch") or ""),
+                "files": files,
+                "dirty": bool(files),
+                "truncated": bool(result.get("truncated")),
+                "source": "filesystem",
+            }
+        except (OSError, ValueError):
+            return {
+                "available": False,
+                "patch": "",
+                "files": [],
+                "dirty": False,
+                "truncated": False,
+                "source": "filesystem",
+            }
+
+    def _is_git_repo(self, thread_id: str) -> bool:
+        thread = self.manager.store.get_thread(thread_id)
+        cwd = Path(repair_path_encoding(thread.cwd)).expanduser()
+        return (
+            subprocess.run(
+                ["git", "rev-parse", "--is-inside-work-tree"],
+                cwd=cwd,
+                text=True,
+                capture_output=True,
+            ).returncode
+            == 0
+        )
+
+    def _decide_workspace_changes(
+        self,
+        thread_id: str,
+        action: str,
+        paths: list[str],
+        *,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        if action == "reject" and not confirmed:
+            raise RpcError(-32602, "reject requires explicit confirmation")
+        if not paths:
+            raise RpcError(-32602, "paths required")
+
+        accepted = self._accepted_change_paths.setdefault(thread_id, set())
+        thread = self.manager.store.get_thread(thread_id)
+        root = resolve_workspace_root(thread_cwd=thread.cwd, cwd=thread.cwd)
+        is_git = self._is_git_repo(thread_id)
+        notes: list[str] = []
+
+        if action == "accept":
+            if not is_git:
+                baseline = self._workspace_baselines.setdefault(
+                    thread_id, snapshot_workspace(root)
+                )
+                files = baseline.setdefault("files", {})
+                for relative in paths:
+                    target = root / relative
+                    if target.is_file():
+                        try:
+                            raw = target.read_bytes()
+                            stat = target.stat()
+                        except OSError as error:
+                            notes.append(f"{relative}: {error}")
+                            continue
+                        entry: dict[str, Any] = {
+                            "size": int(stat.st_size),
+                            "mtime": float(stat.st_mtime),
+                        }
+                        if b"\x00" not in raw[:4096] and len(raw) <= 200_000:
+                            try:
+                                entry["content"] = raw.decode("utf-8")
+                            except UnicodeDecodeError:
+                                pass
+                        files[relative] = entry
+                    else:
+                        files.pop(relative, None)
+                    accepted.add(relative)
+                    notes.append(f"accepted {relative}")
+            else:
+                for relative in paths:
+                    accepted.add(relative)
+                    notes.append(f"accepted {relative}")
+            return {"output": "\n".join(notes), "returncode": 0}
+
+        # reject / restore
+        if is_git:
+            result = self.manager.git_action(thread_id, "revert", paths, confirmed=True)
+            for relative in paths:
+                target = root / relative
+                status = subprocess.run(
+                    ["git", "status", "--short", "--", relative],
+                    cwd=root,
+                    text=True,
+                    capture_output=True,
+                )
+                if status.stdout.strip().startswith("??") and target.exists():
+                    try:
+                        target.unlink()
+                        notes.append(f"removed untracked {relative}")
+                    except OSError as error:
+                        notes.append(f"{relative}: {error}")
+                accepted.discard(relative)
+            output = str(result.get("output") or "")
+            if notes:
+                output = (output + "\n" + "\n".join(notes)).strip()
+            return {"output": output, "returncode": int(result.get("returncode") or 0)}
+
+        baseline = self._workspace_baselines.setdefault(thread_id, snapshot_workspace(root))
+        files = baseline.setdefault("files", {})
+        for relative in paths:
+            target = root / relative
+            before = files.get(relative)
+            try:
+                if before is None:
+                    if target.exists() and target.is_file():
+                        target.unlink()
+                        notes.append(f"removed {relative}")
+                    accepted.discard(relative)
+                    continue
+                content = before.get("content")
+                # Seeded placeholder (no preimage) — cannot safely restore.
+                if content is None or (
+                    content == "" and int(before.get("size") or 0) == 0 and target.exists()
+                ):
+                    if content == "" and int(before.get("size") or 0) == 0 and not target.exists():
+                        files.pop(relative, None)
+                        accepted.discard(relative)
+                        notes.append(f"removed {relative}")
+                        continue
+                    notes.append(f"{relative}: 缺少变更前内容，无法回退")
+                    continue
+                write_workspace(root, relative, str(content))
+                notes.append(f"restored {relative}")
+                accepted.discard(relative)
+            except (OSError, ValueError) as error:
+                notes.append(f"{relative}: {error}")
+        return {"output": "\n".join(notes), "returncode": 0}
 
     def _send_approval_request(
         self, event: Event, preferred_connection: AppServerConnection | None = None
@@ -606,6 +838,7 @@ class AppServer:
             permission_profile = params.get("permissionProfile", "workspace-write")
             if permission_profile == "danger-full-access" and not params.get("confirmed"):
                 raise ValueError("danger-full-access requires explicit confirmation")
+            approval_policy = "never" if permission_profile == "danger-full-access" else "on-request"
             return {
                 "thread": thread_to_codex(
                     self.manager.create_thread(
@@ -613,6 +846,7 @@ class AppServer:
                         name=params.get("name", ""),
                         model=params.get("model", ""),
                         permission_profile=permission_profile,
+                        approval_policy=approval_policy,
                     )
                 )
             }
@@ -649,7 +883,12 @@ class AppServer:
                 "networkAccess": thread.network_access,
             }
             branch = subprocess.run(
-                ["git", "branch", "--show-current"], cwd=thread.cwd, text=True, capture_output=True
+                ["git", "branch", "--show-current"],
+                cwd=thread.cwd,
+                text=True,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
             )
             model, calls, activity = self._model_status(thread, agent)
             return self._codex_thread_read(thread.id) | {
@@ -671,7 +910,11 @@ class AppServer:
                 search=params.get("searchTerm", ""),
             ):
                 value = thread_to_codex(thread)
-                if value["status"]["type"] == "active" and self.manager.approvals.pending(str(thread["id"])):
+                if (
+                    value["status"]["type"] == "active"
+                    and self.manager.approvals
+                    and self.manager.approvals.pending(str(thread["id"]))
+                ):
                     value["status"]["activeFlags"] = ["waitingForApproval"]
                 data.append(value)
             return {"data": data}
@@ -826,44 +1069,91 @@ class AppServer:
             )
             return {"accepted": True, "handled": True, "command": spec.name, "event": event.to_dict()}
         if method == "git/diff":
-            thread = self.manager.store.get_thread(params["threadId"])
-            cwd = Path(thread.cwd)
-            status = subprocess.run(
-                ["git", "status", "--short"], cwd=cwd, text=True, capture_output=True
+            return self._workspace_diff(
+                params["threadId"],
+                max_bytes=int(params.get("maxBytes", 2_000_000)),
             )
-            if status.returncode:
-                return {"available": False, "patch": "", "files": [], "dirty": False, "truncated": False}
-            diff = subprocess.run(
-                ["git", "diff", "HEAD", "--no-ext-diff", "--no-color"],
-                cwd=cwd,
-                text=True,
-                capture_output=True,
-            ).stdout
-            maximum = int(params.get("maxBytes", 2_000_000))
-            files = [
-                {"status": line[:2].strip(), "path": line[3:]}
-                for line in status.stdout.splitlines()
-                if len(line) >= 4
-            ]
-            untracked = [item["path"] for item in files if item["status"] == "??"]
-            untracked_patch, untracked_truncated = self._untracked_patch(
-                cwd, untracked, max(0, maximum - len(diff))
-            )
-            patch = diff + untracked_patch
-            return {
-                "available": True,
-                "patch": patch[:maximum],
-                "files": files,
-                "dirty": bool(status.stdout),
-                "truncated": len(patch) > maximum or untracked_truncated,
-            }
         if method == "git/action":
+            action = str(params.get("action") or "")
+            paths = [str(path) for path in params.get("paths", [])]
+            if action in {"accept", "reject"}:
+                try:
+                    return self._decide_workspace_changes(
+                        params["threadId"],
+                        action,
+                        paths,
+                        confirmed=bool(params.get("confirmed")),
+                    )
+                except ValueError as error:
+                    raise RpcError(-32602, str(error)) from error
             return self.manager.git_action(
                 params["threadId"],
-                params["action"],
-                [str(path) for path in params.get("paths", [])],
+                action,
+                paths,
                 confirmed=bool(params.get("confirmed")),
             )
+        if method in {"workspace/list", "workspace/read", "workspace/write", "workspace/import"}:
+            thread_cwd = None
+            if params.get("threadId"):
+                thread_cwd = self.manager.store.get_thread(params["threadId"]).cwd
+            try:
+                root = resolve_workspace_root(thread_cwd=thread_cwd, cwd=params.get("cwd"))
+                if method == "workspace/list":
+                    return list_workspace(root, params.get("path"))
+                if method == "workspace/import":
+                    return import_files_into_workspace(
+                        root,
+                        list(params.get("files") or []),
+                        dest=str(params.get("dest") or ""),
+                    )
+                if method == "workspace/write":
+                    expected = params.get("expectedMtime")
+                    return write_workspace(
+                        root,
+                        params["path"],
+                        str(params.get("content") or ""),
+                        expected_mtime=float(expected) if expected is not None else None,
+                    )
+                return read_workspace(
+                    root,
+                    params["path"],
+                    offset=int(params.get("offset", 0)),
+                    limit=int(params.get("limit", 0) or 512_000),
+                )
+            except ValueError as error:
+                raise RpcError(-32602, str(error)) from error
+            except OSError as error:
+                raise RpcError(-32020, f"Workspace I/O failed: {error}") from error
+        if method == "workspace/pickDirectory":
+            try:
+                path = pick_directory(str(params.get("initial") or ""))
+            except ValueError as error:
+                raise RpcError(-32021, str(error)) from error
+            return {"path": path}
+        if method == "workspace/pickFiles":
+            try:
+                paths = pick_files(
+                    initial=str(params.get("initial") or ""),
+                    multiple=bool(params.get("multiple", True)),
+                )
+            except ValueError as error:
+                raise RpcError(-32021, str(error)) from error
+            return {"paths": paths}
+        if method == "workspace/importFromDialog":
+            thread_cwd = None
+            if params.get("threadId"):
+                thread_cwd = self.manager.store.get_thread(params["threadId"]).cwd
+            try:
+                root = resolve_workspace_root(thread_cwd=thread_cwd, cwd=params.get("cwd"))
+                paths = pick_files(initial=str(params.get("initial") or root), multiple=True)
+                if not paths:
+                    return {"root": str(root), "written": [], "cancelled": True}
+                result = import_local_paths(root, paths, dest=str(params.get("dest") or ""))
+                return {**result, "cancelled": False}
+            except ValueError as error:
+                raise RpcError(-32602, str(error)) from error
+            except OSError as error:
+                raise RpcError(-32020, f"Workspace I/O failed: {error}") from error
         if method == "review/start":
             turn, review_thread_id = self.manager.start_review(
                 params["threadId"],
@@ -948,11 +1238,19 @@ class AppServer:
             }
         if method == "command/exec":
             thread = self.manager.store.get_thread(params["threadId"])
+            command = str(params.get("command") or "")
+            from minisweagent.control_plane import guard_shell_command
+            from minisweagent.shell_hang_guard import guard_windows_shell_hang
+
+            if blocked := guard_shell_command(command):
+                raise RpcError(-32030, blocked)
+            if blocked := guard_windows_shell_hang(command):
+                raise RpcError(-32030, blocked)
             cwd = Path(params.get("cwd") or thread.cwd).resolve()
             if not cwd.is_relative_to(Path(thread.cwd).resolve()):
                 raise ValueError("Terminal cwd is outside the thread workspace")
             session = self.terminals.exec(
-                params["command"],
+                command,
                 cwd,
                 pty=bool(params.get("pty", True)),
                 mode=thread.permission_profile,
@@ -962,7 +1260,7 @@ class AppServer:
             self._terminal_items[session["id"]] = {
                 "threadId": thread.id,
                 "itemId": item_id,
-                "command": params["command"],
+                "command": command,
                 "offset": 0,
                 "completed": False,
             }
@@ -974,7 +1272,7 @@ class AppServer:
                         "id": item_id,
                         "type": "user_shell",
                         "status": "running",
-                        "content": params["command"],
+                        "content": command,
                         "name": "shell",
                         "metadata": {"sessionId": session["id"]},
                     }

@@ -167,6 +167,66 @@ def test_local_environment_timeout_kills_child_process():
             _kill_process_if_running(child_pid)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows process-tree kill")
+def test_local_environment_timeout_kills_child_process_windows():
+    """Timeout must kill shell children on Windows so communicate() does not hang."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        pid_file = Path(temp_dir) / "child.pid"
+        script = Path(temp_dir) / "child.py"
+        script.write_text(
+            "\n".join(
+                [
+                    "import os",
+                    "import sys",
+                    "import time",
+                    "from pathlib import Path",
+                    "Path(sys.argv[1]).write_text(str(os.getpid()))",
+                    "while True:",
+                    "    time.sleep(1)",
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        env = LocalEnvironment(timeout=1)
+        command = f'"{sys.executable}" "{script}" "{pid_file}"'
+        started = time.time()
+        result = env.execute({"command": command})
+        elapsed = time.time() - started
+
+        assert result["returncode"] == -1
+        assert "timed out" in result["exception_info"]
+        assert elapsed < 15
+        child_pid = _read_pid(pid_file)
+        try:
+            assert _process_exited_windows(child_pid)
+        finally:
+            _kill_process_if_running_windows(child_pid)
+
+
+def _process_exited_windows(pid: int) -> bool:
+    import subprocess
+
+    for _ in range(20):
+        check = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if str(pid) not in check.stdout:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def _kill_process_if_running_windows(pid: int) -> None:
+    import subprocess
+
+    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
+
+
 def _read_pid(pid_file: Path) -> int:
     for _ in range(50):
         if pid_file.is_file() and (content := pid_file.read_text().strip()):

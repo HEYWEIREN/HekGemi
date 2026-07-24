@@ -1,15 +1,22 @@
 """Small, provider-independent tool runtime used by CodexAgent."""
 
 import base64
+import io
 import json
+import os
+import re
 import shlex
+import sys
 from collections.abc import Callable
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 from minisweagent import Environment
 from minisweagent.codex_types import ToolCall, ToolResult, ToolRisk
+from minisweagent.control_plane import guard_shell_command
+from minisweagent.shell_hang_guard import guard_windows_shell_hang
 
 
 @dataclass(frozen=True)
@@ -131,13 +138,66 @@ def _validate_arguments(arguments: dict[str, Any], schema: dict[str, Any]) -> No
 
 
 def _shell(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
-    result = context.environment.execute({"command": arguments["command"]})
+    command = str(arguments.get("command") or "")
+    if blocked := guard_shell_command(command):
+        return {"output": blocked, "is_error": True, "returncode": 1}
+    if blocked := guard_windows_shell_hang(command):
+        return {"output": blocked, "is_error": True, "returncode": 1}
+    result = context.environment.execute({"command": command})
     return {"output": result.get("output", ""), "is_error": result.get("returncode", 0) != 0, **result}
 
 
-def _environment_python(source: str, arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
+def _shell_quote(value: str) -> str:
+    """Quote a value for the environment shell (PowerShell on Windows sandbox, POSIX sh otherwise)."""
+    if os.name == "nt":
+        return "'" + value.replace("'", "''") + "'"
+    return shlex.quote(value)
+
+
+def _prefer_inprocess(context: ToolContext) -> bool:
+    env = context.environment
+    name = type(env).__name__
+    if name == "LocalEnvironment":
+        return True
+    if name == "SandboxEnvironment":
+        return getattr(env, "backend", "local") == "local"
+    return False
+
+
+def _execute_inprocess(source: str, arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
+    """Run workspace helper scripts in-process to avoid Windows python3 / quoting issues."""
     payload = base64.urlsafe_b64encode(json.dumps(arguments).encode()).decode()
-    return context.environment.execute({"command": f"python3 -c {shlex.quote(source)} {shlex.quote(payload)}"})
+    workspace = context.workspace_root.expanduser().resolve()
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    old_argv = sys.argv
+    old_cwd = Path.cwd()
+    try:
+        sys.argv = ["hekgemi-tool", payload]
+        os.chdir(workspace)
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            exec(compile(source, "<hekgemi-tool>", "exec"), {})
+        output = stdout.getvalue()
+        err = stderr.getvalue()
+        if err:
+            output = f"{output}{err}" if output else err
+        return {"output": output, "is_error": False, "returncode": 0}
+    except Exception as error:
+        mixed = stdout.getvalue() + stderr.getvalue()
+        message = f"{type(error).__name__}: {error}"
+        output = f"{mixed}\n{message}".strip() if mixed else message
+        return {"output": output, "is_error": True, "returncode": 1}
+    finally:
+        sys.argv = old_argv
+        os.chdir(old_cwd)
+
+
+def _environment_python(source: str, arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
+    if _prefer_inprocess(context):
+        return _execute_inprocess(source, arguments, context)
+    payload = base64.urlsafe_b64encode(json.dumps(arguments).encode()).decode()
+    command = f"{_shell_quote(sys.executable)} -c {_shell_quote(source)} {_shell_quote(payload)}"
+    return context.environment.execute({"command": command})
 
 
 _PATH_SETUP = """import base64,json,sys

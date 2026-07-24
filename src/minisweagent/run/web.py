@@ -1,16 +1,13 @@
-"""Local web workbench for mini-SWE-agent."""
+"""Local web workbench for HekGemi — same configured_manager stack as TUI."""
 
 import asyncio
 import difflib
 import json
 import os
 import subprocess
-import threading
 import time
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
-from uuid import uuid4
 
 import typer
 import uvicorn
@@ -20,27 +17,35 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from minisweagent.agents import get_agent_class
-from minisweagent.agents.default import DefaultAgent
-from minisweagent.agents.web import ApprovalGate
 from minisweagent.app_server import AppServer
-from minisweagent.browser import BrowserHost
-from minisweagent.codex_extensions import browser_tool
-from minisweagent.codex_tools import builtin_tools
 from minisweagent.config import builtin_config_dir, get_config_from_spec
-from minisweagent.environments import get_environment
-from minisweagent.git_tools import git_tools
-from minisweagent.models import get_model
-from minisweagent.models.utils.content_string import get_content_string
-from minisweagent.multiagent import thread_agent_tools
-from minisweagent.runtime import CodexTurnExecutor, ThreadManager, ThreadStatus, ThreadStore, ThreadViewState
-from minisweagent.utils.serialize import UNSET, recursive_merge
+from minisweagent.run.hekgemi import configured_manager, default_home
+from minisweagent.runtime import ThreadStatus, ThreadViewState
 
 DEFAULT_CONFIG_FILE = builtin_config_dir / "mini.yaml"
-CODEX_CONFIG_FILE = builtin_config_dir / "codex.yaml"
-ACTIVE_STATUSES = {"running", "waiting_approval", "stopping"}
-FINAL_STATUSES = {"completed", "failed", "cancelled", "interrupted"}
 MAX_DIFF_CHARS = 2_000_000
+
+
+def _task_preview(content: object) -> str:
+    """Normalize structured UserInput / text payloads into a display string."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        text = content.get("text")
+        return text if isinstance(text, str) else json.dumps(content, ensure_ascii=False)
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str) and item:
+                parts.append(item)
+            elif isinstance(item, dict):
+                text = item.get("text")
+                if isinstance(text, str) and text:
+                    parts.append(text)
+        return "\n".join(parts)
+    return str(content)
 
 
 class CreateRunRequest(BaseModel):
@@ -66,59 +71,6 @@ class ContinueRunRequest(BaseModel):
 
 class CommandRequest(BaseModel):
     command: Literal["/plan", "/work"]
-
-
-@dataclass
-class RunRecord:
-    id: str
-    task: str
-    cwd: Path
-    mode: Literal["confirm", "yolo"]
-    agent_profile: Literal["default", "codex"]
-    status: str
-    started_at: float
-    trajectory_path: Path
-    patch_path: Path
-    metadata: dict
-    model_name: str = ""
-    ended_at: float | None = None
-    error: str = ""
-    events: list[dict] = field(default_factory=list)
-    event_condition: threading.Condition = field(default_factory=threading.Condition, repr=False)
-    approval_gate: ApprovalGate = field(default_factory=ApprovalGate, repr=False)
-    agent: DefaultAgent | None = field(default=None, repr=False)
-
-    def emit(self, event_type: str, data: dict) -> dict:
-        with self.event_condition:
-            event = {
-                "seq": len(self.events) + 1,
-                "type": event_type,
-                "timestamp": time.time(),
-                "data": data,
-            }
-            self.events.append(event)
-            self.event_condition.notify_all()
-            return event
-
-    def summary(self) -> dict:
-        pending = self.approval_gate.pending
-        return {
-            "id": self.id,
-            "task": self.task,
-            "cwd": str(self.cwd),
-            "model_name": self.model_name,
-            "mode": self.mode,
-            "agent_profile": self.agent_profile,
-            "status": self.status,
-            "started_at": self.started_at,
-            "ended_at": self.ended_at,
-            "steps": self.agent.n_calls if self.agent else 0,
-            "cost": self.agent.cost if self.agent else 0.0,
-            "error": self.error,
-            "initial_dirty": self.metadata.get("initial_dirty", False),
-            "approval": asdict(pending) if pending else None,
-            "last_event_id": len(self.events),
-        }
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -170,290 +122,15 @@ def workspace_diff(cwd: Path) -> dict:
     }
 
 
-class RunManager:
-    def __init__(self, storage_dir: Path):
-        self.storage_dir = storage_dir
-        self.storage_dir.mkdir(parents=True, exist_ok=True)
-        self._records: dict[str, RunRecord] = {}
-        self._lock = threading.Lock()
-
-    def _active_record(self) -> RunRecord | None:
-        return next((record for record in self._records.values() if record.status in ACTIVE_STATUSES), None)
-
-    def start(self, request: CreateRunRequest) -> dict:
-        cwd = Path(request.cwd).expanduser().resolve()
-        if not cwd.is_dir():
-            raise ValueError(f"Working directory does not exist: {cwd}")
-        with self._lock:
-            if self._active_record():
-                raise RuntimeError("Another run is already active")
-
-            run_id = uuid4().hex
-            initial_diff = workspace_diff(cwd)
-            metadata = {
-                "id": run_id,
-                "task": request.task,
-                "cwd": str(cwd),
-                "mode": request.mode,
-                "agent_profile": request.agent_profile,
-                "status": "running",
-                "started_at": time.time(),
-                "ended_at": None,
-                "initial_dirty": initial_diff["dirty"],
-                "initial_files": initial_diff["files"],
-            }
-            record = RunRecord(
-                id=run_id,
-                task=request.task,
-                cwd=cwd,
-                mode=request.mode,
-                agent_profile=request.agent_profile,
-                status="running",
-                started_at=metadata["started_at"],
-                trajectory_path=self.storage_dir / f"{run_id}.traj.json",
-                patch_path=self.storage_dir / f"{run_id}.patch",
-                metadata=metadata,
-            )
-            record.agent = self._build_agent(record, request)
-            self._records[run_id] = record
-
-        record.emit("status", record.summary())
-        threading.Thread(target=self._run, args=(record,), daemon=True, name=f"mini-web-{run_id[:8]}").start()
-        return record.summary()
-
-    def _build_agent(self, record: RunRecord, request: CreateRunRequest) -> DefaultAgent:
-        configs = [get_config_from_spec(CODEX_CONFIG_FILE if request.agent_profile == "codex" else DEFAULT_CONFIG_FILE)]
-        configs.extend(get_config_from_spec(spec) for spec in request.config_specs if spec.strip())
-        configs.append(
-            {
-                "agent": {
-                    "agent_class": "web_codex" if request.agent_profile == "codex" else "web",
-                    "mode": request.mode,
-                    "cost_limit": request.cost_limit if request.cost_limit is not None else UNSET,
-                    "output_path": record.trajectory_path,
-                    "workspace_root": str(record.cwd) if request.agent_profile == "codex" else UNSET,
-                    "session_path": self.storage_dir / f"{record.id}.session.jsonl"
-                    if request.agent_profile == "codex"
-                    else UNSET,
-                },
-                "model": {"model_name": request.model_name or UNSET},
-                "environment": {
-                    "environment_class": "sandbox" if request.agent_profile == "codex" else "local",
-                    "cwd": str(record.cwd),
-                },
-            }
-        )
-        config = recursive_merge(*configs)
-        model = get_model(config=config.get("model", {}))
-        env = get_environment(config.get("environment", {}), default_type="local")
-        agent_config = dict(config.get("agent", {}))
-        agent_config.pop("agent_class", None)
-        record.model_name = getattr(model.config, "model_name", request.model_name or "")
-
-        def event_sink(event_type: str, data: dict) -> None:
-            if event_type == "approval_required":
-                self._set_status(record, "waiting_approval")
-            record.emit(event_type, data)
-
-        return get_agent_class("web_codex" if request.agent_profile == "codex" else "web")(
-            model,
-            env,
-            event_sink=event_sink,
-            approval_gate=record.approval_gate,
-            run_metadata=record.metadata,
-            **agent_config,
-        )
-
-    def _set_status(self, record: RunRecord, status: str) -> None:
-        record.status = status
-        record.metadata["status"] = status
-        record.emit("status", record.summary())
-
-    def _run(self, record: RunRecord) -> None:
-        assert record.agent is not None
-        try:
-            info = record.agent.run(record.task)
-            exit_status = info.get("exit_status", "")
-            if exit_status in {"Completed", "Submitted"}:
-                final_status = "completed"
-            elif exit_status == "Cancelled":
-                final_status = "cancelled"
-            else:
-                record.error = exit_status or "Agent stopped without completing"
-                final_status = "failed"
-        except Exception as error:
-            record.error = str(error) or type(error).__name__
-            record.emit("error", {"message": record.error, "type": type(error).__name__})
-            final_status = "failed"
-
-        record.ended_at = time.time()
-        record.metadata["ended_at"] = record.ended_at
-        self._set_status(record, final_status)
-        diff = workspace_diff(record.cwd)
-        record.patch_path.write_text(diff["patch"], encoding="utf-8")
-        record.metadata |= {
-            "final_files": diff["files"],
-            "final_dirty": diff["dirty"],
-            "diff_truncated": diff["truncated"],
-        }
-        record.agent.save(record.trajectory_path)
-        record.emit("done", record.summary())
-
-    def decide(self, run_id: str, request: DecisionRequest) -> dict:
-        record = self._record(run_id)
-        if record.status != "waiting_approval":
-            raise RuntimeError("Run is not waiting for approval")
-        if not record.approval_gate.decide(request.request_id, request.decision, request.comment):
-            raise RuntimeError("Approval request is no longer pending")
-        self._set_status(record, "running")
-        return record.summary()
-
-    def stop(self, run_id: str) -> dict:
-        record = self._record(run_id)
-        if record.status in FINAL_STATUSES:
-            return record.summary()
-        record.approval_gate.cancel()
-        self._set_status(record, "stopping")
-        return record.summary()
-
-    def command(self, run_id: str, request: CommandRequest) -> dict:
-        record = self._record(run_id)
-        handler = getattr(record.agent, "handle_command", None)
-        if handler is None or not handler(request.command):
-            raise RuntimeError("This run does not support Codex commands")
-        record.emit("command", {"command": request.command})
-        return record.summary()
-
-    def _record(self, run_id: str) -> RunRecord:
-        if run_id not in self._records:
-            raise KeyError(run_id)
-        return self._records[run_id]
-
-    def snapshot(self, run_id: str) -> dict:
-        record = self._record(run_id)
-        messages = record.agent.messages if record.agent else []
-        return {
-            "run": record.summary(),
-            "messages": [{"message": message, "content": get_content_string(message)} for message in messages],
-        }
-
-    def events_after(self, run_id: str, sequence: int) -> list[dict]:
-        return [event for event in self._record(run_id).events if event["seq"] > sequence]
-
-    def is_done(self, run_id: str) -> bool:
-        return any(event["type"] == "done" for event in self._record(run_id).events)
-
-    def list_runs(self) -> list[dict]:
-        runs: dict[str, dict] = {}
-        for path in self.storage_dir.glob("*.traj.json"):
-            run_id = path.name.removesuffix(".traj.json")
-            if run_id in self._records:
-                continue
-            data = json.loads(path.read_text(encoding="utf-8"))
-            metadata = data.get("info", {}).get("web_run")
-            if not metadata:
-                continue
-            summary = {
-                **metadata,
-                "model_name": data.get("info", {}).get("config", {}).get("model", {}).get("model_name", ""),
-                "steps": data.get("info", {}).get("model_stats", {}).get("api_calls", 0),
-                "cost": data.get("info", {}).get("model_stats", {}).get("instance_cost", 0.0),
-                "error": "",
-                "approval": None,
-                "last_event_id": 0,
-            }
-            if summary.get("status") in ACTIVE_STATUSES:
-                summary["status"] = "interrupted"
-            runs[metadata["id"]] = summary
-        runs.update({run_id: record.summary() for run_id, record in self._records.items()})
-        return sorted(runs.values(), key=lambda run: run.get("started_at", 0), reverse=True)
-
-    def get_run(self, run_id: str) -> dict:
-        if run_id in self._records:
-            record = self._records[run_id]
-            assert record.agent is not None
-            return record.agent.serialize()
-        path = self.storage_dir / f"{run_id}.traj.json"
-        if not path.is_file():
-            raise KeyError(run_id)
-        return json.loads(path.read_text(encoding="utf-8"))
-
-    def get_diff(self, run_id: str) -> dict:
-        if run_id in self._records and self._records[run_id].status in ACTIVE_STATUSES:
-            return workspace_diff(self._records[run_id].cwd)
-        trajectory = self.get_run(run_id)
-        metadata = trajectory.get("info", {}).get("web_run", {})
-        patch_path = self.storage_dir / f"{run_id}.patch"
-        return {
-            "available": patch_path.is_file(),
-            "patch": patch_path.read_text(encoding="utf-8") if patch_path.is_file() else "",
-            "files": metadata.get("final_files", []),
-            "dirty": metadata.get("final_dirty", False),
-            "truncated": metadata.get("diff_truncated", False),
-        }
-
-
 class ThreadRunManager:
-    """Compatibility view over the canonical HekGemi Thread runtime."""
+    """HTTP/SSE facade over the same configured_manager stack as TUI."""
 
-    def __init__(self, storage_dir: Path):
-        self.storage_dir = storage_dir
-        self.storage_dir.mkdir(parents=True, exist_ok=True)
-        self.store = ThreadStore(storage_dir)
-        self._requests: dict[str, CreateRunRequest] = {}
-        self._gates: dict[str, ApprovalGate] = {}
-        self.executor = CodexTurnExecutor(self._build_agent, self.store)
-        self.manager = ThreadManager(self.store, self.executor)
-        self.browser = BrowserHost()
-
-    def _build_agent(self, thread):
-        request = self._requests.get(
-            thread.id,
-            CreateRunRequest(task="continue", cwd=thread.cwd, model_name=thread.model or None, agent_profile="codex"),
-        )
-        configs = [get_config_from_spec(CODEX_CONFIG_FILE)]
-        configs.extend(get_config_from_spec(spec) for spec in request.config_specs if spec.strip())
-        configs.append(
-            {
-                "agent": {
-                    "agent_class": "web_codex",
-                    "mode": request.mode,
-                    "cost_limit": request.cost_limit if request.cost_limit is not None else UNSET,
-                    "workspace_root": thread.cwd,
-                    "output_path": None,
-                },
-                "model": {"model_name": request.model_name or thread.model or UNSET},
-                "environment": {
-                    "environment_class": "sandbox",
-                    "cwd": thread.cwd,
-                    "mode": thread.permission_profile,
-                    "network_access": False,
-                },
-            }
-        )
-        config = recursive_merge(*configs)
-        agent_config = dict(config["agent"])
-        agent_config.pop("agent_class", None)
-        return get_agent_class("web_codex")(
-            get_model(config=config["model"]),
-            get_environment(config["environment"], default_type="sandbox"),
-            event_sink=lambda *_: None,
-            approval_gate=self._gates.setdefault(thread.id, ApprovalGate()),
-            run_metadata={"id": thread.id, "cwd": thread.cwd},
-            tools=[
-                *builtin_tools(),
-                *git_tools(),
-                *thread_agent_tools(self.manager, thread.id),
-                browser_tool(
-                    lambda arguments: self.browser.action(
-                        arguments["action"],
-                        confirmed=True,
-                        **{key: value for key, value in arguments.items() if key not in {"action", "confirmed"}},
-                    )
-                ),
-            ],
-            **agent_config,
-        )
+    def __init__(self, storage_dir: Path | None = None, cwd: Path | None = None):
+        self.home = Path(storage_dir or default_home())
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.storage_dir = self.home
+        self.manager = configured_manager(self.home, Path(cwd or Path.cwd()), interactive_approvals=False)
+        self.store = self.manager.store
 
     def start(self, request: CreateRunRequest) -> dict:
         cwd = Path(request.cwd).expanduser().resolve()
@@ -465,29 +142,29 @@ class ThreadRunManager:
             model=request.model_name or "",
             permission_profile="danger-full-access" if request.mode == "yolo" else "workspace-write",
         )
-        self._requests[thread.id] = request
-        self._gates[thread.id] = ApprovalGate()
         self.manager.start_turn(thread.id, request.task, background=True)
         return self._summary(thread.id)
 
     def continue_run(self, run_id: str, task: str) -> dict:
-        thread = self.store.get_thread(run_id)
         if self.store.active_turn(run_id):
             raise RuntimeError("Thread already has an active turn")
-        self._requests.setdefault(
-            run_id,
-            CreateRunRequest(task=task, cwd=thread.cwd, model_name=thread.model or None, agent_profile="codex"),
-        )
-        self._gates.setdefault(run_id, ApprovalGate())
         self.manager.start_turn(run_id, task, background=True)
         return self._summary(run_id)
+
+    def _pending_approval(self, thread_id: str) -> dict | None:
+        if not self.manager.approvals:
+            return None
+        pending = self.manager.approvals.pending(thread_id)
+        if not pending:
+            return None
+        item = pending[0]
+        return {"id": item["id"], "commands": item.get("commands") or [item.get("tool", "")]}
 
     def _summary(self, thread_id: str) -> dict:
         thread = self.store.get_thread(thread_id)
         turns = self.store.turns(thread_id)
         turn = turns[-1] if turns else None
-        gate = self._gates.get(thread_id)
-        pending = gate.pending if gate else None
+        pending = self._pending_approval(thread_id)
         if pending:
             status = "waiting_approval"
         elif thread.status == ThreadStatus.RUNNING:
@@ -514,7 +191,7 @@ class ThreadRunManager:
         )
         return {
             "id": thread.id,
-            "task": first_input,
+            "task": _task_preview(first_input),
             "cwd": thread.cwd,
             "model_name": thread.model,
             "mode": "yolo" if thread.permission_profile == "danger-full-access" else "confirm",
@@ -526,28 +203,26 @@ class ThreadRunManager:
             "cost": (turn.usage.get("cost", 0.0) if turn else 0.0),
             "error": turn.error if turn else "",
             "initial_dirty": False,
-            "approval": asdict(pending) if pending else None,
+            "approval": pending,
             "last_event_id": thread.last_seq,
         }
 
     def decide(self, run_id: str, request: DecisionRequest) -> dict:
-        gate = self._gates.get(run_id)
-        if gate is None or not gate.decide(request.request_id, request.decision, request.comment, request.scope):
-            raise RuntimeError("Approval request is no longer pending")
+        if not self.manager.approvals:
+            raise RuntimeError("This server has no pending approval host")
+        self.manager.approvals.resolve(request.request_id, request.decision, request.scope, request.comment)
         return self._summary(run_id)
 
     def stop(self, run_id: str) -> dict:
-        if gate := self._gates.get(run_id):
-            gate.cancel()
-        if self.store.active_turn(run_id):
-            turn = self.manager.store.active_turn(run_id)
-            if turn:
-                self.manager.interrupt_turn(run_id, turn.id)
+        if self.manager.approvals:
+            self.manager.approvals.cancel_thread(run_id)
+        if turn := self.store.active_turn(run_id):
+            self.manager.interrupt_turn(run_id, turn.id)
         return self._summary(run_id)
 
     def command(self, run_id: str, request: CommandRequest) -> dict:
-        agent = self.executor.get_agent(run_id)
-        if agent is None or not agent.handle_command(request.command):
+        agent = self.manager.executor.get_agent(run_id) if hasattr(self.manager.executor, "get_agent") else None
+        if agent is None or not hasattr(agent, "handle_command") or not agent.handle_command(request.command):
             raise RuntimeError("This run does not support Codex commands")
         self.store.append_event("client/command", run_id, {"command": request.command})
         return self._summary(run_id)
@@ -557,6 +232,21 @@ class ThreadRunManager:
         resumed["events"] = [event.to_dict() for event in self.store.events(run_id)]
         state = ThreadViewState()
         state.load_resume(resumed)
+
+        def _message_content(item) -> str:
+            value = item.content or item.summary or item.output or getattr(item, "text", "") or ""
+            if isinstance(value, list):
+                parts: list[str] = []
+                for entry in value:
+                    if isinstance(entry, str) and entry:
+                        parts.append(entry)
+                    elif isinstance(entry, dict):
+                        text = entry.get("text")
+                        if isinstance(text, str) and text:
+                            parts.append(text)
+                return "\n".join(parts)
+            return value if isinstance(value, str) else str(value or "")
+
         return {
             "run": self._summary(run_id),
             "messages": [
@@ -569,7 +259,7 @@ class ThreadRunManager:
                         if item.type == "user_message"
                         else item.type
                     },
-                    "content": item.content or item.summary or item.output,
+                    "content": _message_content(item),
                 }
                 for item in state.visible_items()
             ],
@@ -579,6 +269,8 @@ class ThreadRunManager:
         return [event.to_dict() for event in self.store.events(run_id, after=sequence)]
 
     def is_done(self, run_id: str) -> bool:
+        if self._pending_approval(run_id):
+            return False
         return self.store.active_turn(run_id) is None and bool(self.store.turns(run_id))
 
     def list_runs(self) -> list[dict]:
@@ -598,25 +290,16 @@ def _format_sse(event: dict) -> str:
 FRONTEND_DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
 
-def create_api(run_manager: RunManager, frontend_dist: Path | None = None) -> FastAPI:
-    web_api = FastAPI(title="mini-SWE-agent Workbench")
-    rpc_server = AppServer(
-        run_manager.manager,
-        approval_resolver=lambda thread_id, request_id, decision, comment, scope: run_manager.decide(
-            thread_id,
-            DecisionRequest(
-                request_id=request_id,
-                decision=decision,
-                comment=comment,
-                scope=scope,
-            ),
-        ),
-    ) if isinstance(run_manager, ThreadRunManager) else None
+def create_api(run_manager: ThreadRunManager, frontend_dist: Path | None = None) -> FastAPI:
+    web_api = FastAPI(title="HekGemi Workbench")
+    rpc_server = AppServer(run_manager.manager)
     web_api.add_middleware(
         CORSMiddleware,
         allow_origins=[
             "http://localhost:5173",
             "http://127.0.0.1:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
             "tauri://localhost",
             "http://tauri.localhost",
         ],
@@ -626,21 +309,33 @@ def create_api(run_manager: RunManager, frontend_dist: Path | None = None) -> Fa
 
     @web_api.post("/api/rpc")
     def json_rpc(request: dict) -> dict:
-        if rpc_server is None:
-            raise HTTPException(status_code=409, detail="Canonical app-server is unavailable")
         return rpc_server.handle(request) or {}
 
     @web_api.get("/api/config")
     def get_web_config() -> dict:
-        config = get_config_from_spec(DEFAULT_CONFIG_FILE)
-        return {
-            "cwd": str(Path.cwd()),
-            "model_name": os.getenv("MSWEA_MODEL_NAME", ""),
-            "mode": config.get("agent", {}).get("mode", "confirm"),
-            "agent_profile": "codex",
-            "cost_limit": config.get("agent", {}).get("cost_limit", 3.0),
-            "config_specs": [],
-        }
+        try:
+            result = rpc_server.dispatch("config/read", {})
+            config = result.get("config") or {}
+            model = config.get("model") or {}
+            agent = config.get("agent") or {}
+            return {
+                "cwd": result.get("cwd") or str(Path.cwd()),
+                "model_name": str(model.get("model_name") or os.getenv("MSWEA_MODEL_NAME", "")),
+                "mode": "confirm",
+                "agent_profile": "codex",
+                "cost_limit": float(agent.get("cost_limit") or 3.0),
+                "config_specs": [],
+            }
+        except Exception:
+            config = get_config_from_spec(DEFAULT_CONFIG_FILE)
+            return {
+                "cwd": str(Path.cwd()),
+                "model_name": os.getenv("MSWEA_MODEL_NAME", ""),
+                "mode": config.get("agent", {}).get("mode", "confirm"),
+                "agent_profile": "codex",
+                "cost_limit": config.get("agent", {}).get("cost_limit", 3.0),
+                "config_specs": [],
+            }
 
     @web_api.post("/api/runs", status_code=201)
     def create_run(request: CreateRunRequest) -> dict:
@@ -653,11 +348,8 @@ def create_api(run_manager: RunManager, frontend_dist: Path | None = None) -> Fa
 
     @web_api.post("/api/runs/{run_id}/turns", status_code=201)
     def continue_run(run_id: str, request: ContinueRunRequest) -> dict:
-        handler = getattr(run_manager, "continue_run", None)
-        if handler is None:
-            raise HTTPException(status_code=409, detail="This runtime does not support continuous threads")
         try:
-            return handler(run_id, request.task)
+            return run_manager.continue_run(run_id, request.task)
         except KeyError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
         except RuntimeError as error:
@@ -751,12 +443,12 @@ def create_api(run_manager: RunManager, frontend_dist: Path | None = None) -> Fa
 
         @web_api.get("/")
         def root() -> dict:
-            return {"name": "mini-SWE-agent Workbench", "frontend": "Run npm build in frontend/ to serve the UI."}
+            return {"name": "HekGemi Workbench", "frontend": "Run npm build in frontend/ to serve the UI."}
 
     return web_api
 
 
-manager = ThreadRunManager(Path(os.getenv("HEKGEMI_HOME", Path.home() / ".hekgemi")))
+manager = ThreadRunManager(default_home())
 api = create_api(manager, FRONTEND_DIST)
 
 cli = typer.Typer(rich_markup_mode="rich", add_completion=False)
@@ -770,6 +462,10 @@ def main(
 ) -> None:
     if host not in {"127.0.0.1", "localhost", "::1"}:
         typer.echo("Warning: mini-web has no authentication and can execute local commands.", err=True)
+    from minisweagent.control_plane import register_control_plane
+
+    # Protect mini-web and the usual Vite UI port from agent self-kill.
+    register_control_plane(ports={port, 5173}, pids={os.getpid()})
     uvicorn.run("minisweagent.run.web:api", host=host, port=port, reload=reload)
 
 

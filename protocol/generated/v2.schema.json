@@ -1752,6 +1752,34 @@
         "updatedAt"
       ]
     },
+    "WorkspaceEntry": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "mtime": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "path",
+        "type",
+        "size",
+        "mtime"
+      ]
+    },
     "InitializeParams": {
       "type": "object",
       "properties": {
@@ -3492,6 +3520,9 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "source": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -3589,6 +3620,466 @@
         },
         "params": {
           "$ref": "#/$defs/GitActionParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceListParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceListResponse": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceEntry"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "path",
+        "entries"
+      ]
+    },
+    "WorkspaceListRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/list"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceListParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceReadParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ]
+    },
+    "WorkspaceReadResponse": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "binary": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "mtime": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "binary",
+        "truncated",
+        "content",
+        "size",
+        "mtime"
+      ]
+    },
+    "WorkspaceReadRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/read"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceReadParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceWriteParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "expectedMtime": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "WorkspaceWriteResponse": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "mtime": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "size",
+        "mtime"
+      ]
+    },
+    "WorkspaceWriteRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/write"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceWriteParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspacePickDirectoryParams": {
+      "type": "object",
+      "properties": {
+        "initial": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspacePickDirectoryResponse": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ]
+    },
+    "WorkspacePickDirectoryRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/pickDirectory"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspacePickDirectoryParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspacePickFilesParams": {
+      "type": "object",
+      "properties": {
+        "initial": {
+          "type": "string"
+        },
+        "multiple": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspacePickFilesResponse": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths"
+      ]
+    },
+    "WorkspacePickFilesRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/pickFiles"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspacePickFilesParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceImportParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "dest": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "files"
+      ]
+    },
+    "WorkspaceImportResponse": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "written"
+      ]
+    },
+    "WorkspaceImportRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/import"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceImportParams"
+        }
+      },
+      "required": [
+        "method",
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceImportFromDialogParams": {
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "dest": {
+          "type": "string"
+        },
+        "initial": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceImportFromDialogResponse": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonObject"
+          }
+        },
+        "cancelled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "written",
+        "cancelled"
+      ]
+    },
+    "WorkspaceImportFromDialogRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "workspace/importFromDialog"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceImportFromDialogParams"
         }
       },
       "required": [
@@ -6849,6 +7340,27 @@
         },
         {
           "$ref": "#/$defs/GitActionRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspaceListRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspaceReadRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspaceWriteRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspacePickDirectoryRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspacePickFilesRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspaceImportRequest"
+        },
+        {
+          "$ref": "#/$defs/WorkspaceImportFromDialogRequest"
         },
         {
           "$ref": "#/$defs/ReviewStartRequest"
