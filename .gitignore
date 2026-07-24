@@ -5,11 +5,18 @@ exit_statuses*.yaml
 preds.json
 *.traj.json
 .env
+.env.*
+!.env.example
 traj.json
 .claude/**
 .vscode/**
 frontend/node_modules/
 frontend/dist/
+_cwd_out.txt
+
+# Personal study / work journals — keep local only
+*学习与工作日志*
+**/*学习与工作日志*
 
 # Created by https://www.toptal.com/developers/gitignore/api/python
 # Edit at https://www.toptal.com/developers/gitignore?templates=python
